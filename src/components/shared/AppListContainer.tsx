@@ -7,6 +7,7 @@ import { AppCard } from './AppCard';
 import type { AppListData } from '@/hooks/use-paginated-apps';
 import type { AppSortOption } from '@/api-types';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
+import { useLocalization } from '@/lib/use-localization';
 
 interface AppListContainerProps {
 	apps: AppListData[];
@@ -99,12 +100,16 @@ const AppCardSkeletonGrid = ({
 	</div>
 );
 
-const getEmptyStateDefaults = (sortBy: AppSortOption, totalCount: number) => {
+const getEmptyStateDefaults = (
+	sortBy: AppSortOption,
+	totalCount: number,
+	t: ReturnType<typeof useLocalization>['t'],
+) => {
 	if (totalCount === 0) {
 		// No apps at all
 		return {
-			title: 'No apps yet',
-			description: 'Start building your first app with AI assistance.',
+			title: t('noAppsYet'),
+			description: t('createFirstAppDescription'),
 		};
 	}
 
@@ -112,28 +117,24 @@ const getEmptyStateDefaults = (sortBy: AppSortOption, totalCount: number) => {
 	switch (sortBy) {
 		case 'popular':
 			return {
-				title: 'No popular apps yet',
-				description:
-					'Apps will appear here once they start getting views, stars, or forks.',
+				title: t('noPopularApps'),
+				description: t('noPopularAppsDescription'),
 			};
 		case 'starred':
 			return {
-				title: 'No bookmarked apps yet',
-				description:
-					'Apps you bookmark will appear here. Click the bookmark icon on any app to add it.',
+				title: t('noBookmarkedApps'),
+				description: t('noBookmarkedAppsDescription'),
 			};
 		case 'trending':
 			return {
-				title: 'No trending apps yet',
-				description:
-					'Apps will appear here based on recent activity and engagement.',
+				title: t('noTrendingApps'),
+				description: t('noTrendingAppsDescription'),
 			};
 		case 'recent':
 		default:
 			return {
-				title: 'No apps match your filters',
-				description:
-					"Try adjusting your search or filters to find what you're looking for.",
+				title: t('noAppsMatchFilters'),
+				description: t('noAppsMatchFiltersDescription'),
 			};
 	}
 };
@@ -157,7 +158,8 @@ export const AppListContainer: React.FC<AppListContainerProps> = ({
 	emptyState,
 	className = '',
 }) => {
-	const defaultEmptyState = getEmptyStateDefaults(sortBy, totalCount);
+	const { t } = useLocalization();
+	const defaultEmptyState = getEmptyStateDefaults(sortBy, totalCount, t);
 
 	const { triggerRef } = useInfiniteScroll({
 		threshold: 200,
@@ -180,12 +182,12 @@ export const AppListContainer: React.FC<AppListContainerProps> = ({
 					<X className="h-6 w-6 text-destructive" />
 				</div>
 				<h3 className="text-xl text-text-secondary font-semibold mb-2">
-					Failed to load apps
+					{t('failedLoadApps')}
 				</h3>
 				<p className="text-kumo-subtle mb-6">{error}</p>
 				<Button onClick={onRetry} variant="outline">
 					<RefreshCw className="h-4 w-4 mr-2" />
-					Retry
+					{t('retry')}
 				</Button>
 			</div>
 		);
@@ -246,7 +248,7 @@ export const AppListContainer: React.FC<AppListContainerProps> = ({
 							className="flex items-center gap-2 text-kumo-subtle"
 						>
 							<Loader size="sm" />
-							<span className="text-sm">Loading more apps...</span>
+							<span className="text-sm">{t('loadingMoreApps')}</span>
 						</motion.div>
 					)}
 				</div>
@@ -256,7 +258,7 @@ export const AppListContainer: React.FC<AppListContainerProps> = ({
 				<div className="flex justify-center mt-8">
 					<div className="flex items-center gap-2 text-kumo-subtle">
 						<Loader2 className="h-4 w-4 animate-spin" />
-						<span className="text-sm">Loading more apps...</span>
+						<span className="text-sm">{t('loadingMoreApps')}</span>
 					</div>
 				</div>
 			)}
@@ -272,10 +274,10 @@ export const AppListContainer: React.FC<AppListContainerProps> = ({
 						{loadingMore ? (
 							<>
 								<Loader2 className="h-4 w-4 animate-spin" />
-								Loading more...
+								{t('loadingMoreApps')}
 							</>
 						) : (
-							<>Load more apps</>
+							<>{t('loadMoreApps')}</>
 						)}
 					</Button>
 				</div>
@@ -284,7 +286,7 @@ export const AppListContainer: React.FC<AppListContainerProps> = ({
 			{/* Show total count */}
 			{totalCount > 0 && (
 				<div className="text-left mt-6 text-sm text-kumo-subtle">
-					Showing {apps.length} of {totalCount} apps
+					{t('showingApps')} {apps.length} {t('of')} {totalCount} {t('apps')}
 				</div>
 			)}
 		</div>

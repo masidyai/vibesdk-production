@@ -7,8 +7,10 @@ import { AppFiltersForm } from '@/components/shared/AppFiltersForm';
 import { AppSortTabs } from '@/components/shared/AppSortTabs';
 import { VisibilityFilter } from '@/components/shared/VisibilityFilter';
 import type { AppSortOption } from '@/api-types';
+import { useLocalization } from '@/lib/use-localization';
 
 export default function AppsPage() {
+	const { t } = useLocalization();
 	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
 
@@ -65,7 +67,7 @@ export default function AppsPage() {
 
 	return (
 		<div className="size-full">
-			<title>My Apps - Masidy</title>
+			<title>{t('myAppsTitle')} - Masidy</title>
 			<div className="container mx-auto px-4 py-8">
 				<motion.div
 					initial={{ opacity: 0, y: -20 }}
@@ -75,12 +77,12 @@ export default function AppsPage() {
 					{/* Header */}
 					<div className="mb-8">
 						<h1 className="text-4xl sm:text-6xl font-bold mb-3 font-funky-mono text-kumo-brand">
-							MY APPS
+							{t('myAppsTitle').toUpperCase()}
 						</h1>
 						<p className="text-kumo-subtle text-lg">
 							{loading
-								? 'Loading...'
-								: `${totalCount} app${totalCount !== 1 ? 's' : ''} in your workspace`}
+								? t('loading')
+								: `${totalCount} ${t('appsInWorkspace')}`}
 						</p>
 					</div>
 
@@ -98,7 +100,7 @@ export default function AppsPage() {
 								searchQuery={searchQuery}
 								onSearchChange={setSearchQuery}
 								onSearchSubmit={handleSearchSubmit}
-								searchPlaceholder="Search your apps..."
+								searchPlaceholder={t('searchYourAppsPlaceholder')}
 								filterFramework={filterFramework}
 								onFrameworkChange={handleFrameworkChange}
 								filterVisibility={filterVisibility}
@@ -150,9 +152,8 @@ export default function AppsPage() {
 							sortBy === 'recent' &&
 							totalCount === 0
 								? {
-										title: 'No apps yet',
-										description:
-											'Start building your first app with AI assistance.',
+										title: t('noAppsYet'),
+										description: t('createFirstAppDescription'),
 										action: <div></div>,
 									}
 								: undefined

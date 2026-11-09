@@ -7,8 +7,10 @@ import { AppSortTabs } from '@/components/shared/AppSortTabs';
 import type { AppSortOption } from '@/api-types';
 import { GlobeIcon } from '@phosphor-icons/react';
 import { BrandEmphasisIcon } from '@/components/shared/BrandEmphasisIcon';
+import { useLocalization } from '@/lib/use-localization';
 
 export default function DiscoverPage() {
+	const { t } = useLocalization();
 	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
 
@@ -68,7 +70,7 @@ export default function DiscoverPage() {
 
 	return (
 		<div className="size-full">
-			<title>Discover - Masidy</title>
+			<title>{t('discoverTitle')} - Masidy</title>
 			<div className="container max-w-6xl mx-auto px-4 py-8">
 				<motion.div
 					initial={{ opacity: 0, y: -20 }}
@@ -83,10 +85,10 @@ export default function DiscoverPage() {
 								weight="duotone"
 								className="-rotate-30"
 							/>
-							Discover
+							{t('discoverTitle')}
 						</h1>
 						<p className="text-kumo-subtle text-base sm:text-lg font-funky-mono tracking-tight">
-							Explore apps built by the community
+							{t('discoverSubtitle')}
 						</p>
 					</div>
 
@@ -96,7 +98,7 @@ export default function DiscoverPage() {
 							searchQuery={searchQuery}
 							onSearchChange={setSearchQuery}
 							onSearchSubmit={handleSearchSubmit}
-							searchPlaceholder="Search apps..."
+							searchPlaceholder={t('searchAppsPlaceholder')}
 							showSearchButton={true}
 							filterFramework={filterFramework}
 							period={period}

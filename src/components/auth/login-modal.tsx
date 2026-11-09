@@ -140,37 +140,36 @@ export function LoginModal({
 		// Basic email validation
 		const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 		if (!email.trim()) {
-			errors.email = 'Email is required';
+			errors.email = t('emailRequired');
 		} else if (!emailRegex.test(email)) {
-			errors.email = 'Invalid email format';
+			errors.email = t('invalidEmail');
 		}
 
 		// Basic password validation
 		if (!password) {
-			errors.password = 'Password is required';
+			errors.password = t('passwordRequired');
 		} else if (password.length < 8) {
-			errors.password = 'Password must be at least 8 characters';
+			errors.password = t('passwordMinLength');
 		}
 
 		// Additional validation for registration
 		if (mode === 'register') {
 			// Name validation
 			if (!name.trim()) {
-				errors.name = 'Name is required';
+				errors.name = t('nameRequired');
 			} else if (name.trim().length < 2) {
-				errors.name = 'Name must be at least 2 characters';
+				errors.name = t('nameMinLength');
 			}
 
 			const passwordStrengthRegex =
 				/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
 			if (!passwordStrengthRegex.test(password)) {
-				errors.password =
-					'Password must include at least one uppercase letter, one lowercase letter, one number, and one special character';
+				errors.password = t('passwordStrength');
 			}
 
 			// Confirm password validation
 			if (password !== confirmPassword) {
-				errors.confirmPassword = 'Passwords do not match';
+				errors.confirmPassword = t('passwordsDoNotMatch');
 			}
 		}
 
@@ -212,16 +211,16 @@ export function LoginModal({
 	};
 
 	const title = actionContext
-		? `Sign in ${actionContext}`
+		? `${t('signInAction')} ${actionContext}`
 		: mode === 'register'
-			? 'Create your account'
-			: 'Sign in to Masidy';
+			? t('registerTitle')
+			: t('signInTitle');
 
 	const description = actionContext
-		? 'Sign in or create an account to continue'
+		? t('signInContinue')
 		: mode === 'register'
-			? 'Start building apps with AI, free. No credit card needed.'
-			: 'Welcome back! Sign in to access your workspace.';
+			? t('registerDescription')
+			: t('signInDescription');
 
 	return (
 		<Dialog.Root open={isOpen} onOpenChange={handleOpenChange}>
@@ -230,12 +229,12 @@ export function LoginModal({
 				<div className="relative p-6 pb-0">
 					{showCloseButton && (
 						<Dialog.Close
-							aria-label="Close dialog"
+							aria-label={t('closeDialog')}
 							render={(props) => (
 								<Button
 									{...props}
 									className="absolute right-4 top-4"
-									title="Close dialog"
+									title={t('closeDialog')}
 									icon={XIcon}
 									variant="ghost"
 									shape="square"
@@ -303,7 +302,7 @@ export function LoginModal({
 								</svg>
 							}
 						>
-							Continue with GitHub
+							{t('continueWithGithub')}
 						</Button>
 					)}
 
@@ -335,7 +334,7 @@ export function LoginModal({
 								</svg>
 							}
 						>
-							Continue with Google
+							{t('continueWithGoogle')}
 						</Button>
 					)}
 
@@ -348,7 +347,7 @@ export function LoginModal({
 							onClick={() => handleOAuthClick('cloudflare')}
 							icon={<CloudflareLogo className="h-5 w-5" />}
 						>
-							Continue with Cloudflare
+							{t('continueWithCloudflare')}
 						</Button>
 					)}
 
@@ -360,7 +359,7 @@ export function LoginModal({
 							</div>
 							<div className="relative flex justify-center text-xs uppercase">
 								<span className="bg-kumo-base px-2 text-kumo-subtle">
-									Or continue with
+									{t('orContinueWithEmail')}
 								</span>
 							</div>
 						</div>
@@ -375,9 +374,9 @@ export function LoginModal({
 							{mode === 'register' && (
 								<div className="w-full min-w-0 [&_input]:w-full [&_[data-slot=field]]:gap-1.5">
 									<Input
-										label="Full name"
+										label={t('fullName')}
 										type="text"
-										placeholder="Full name"
+										placeholder={t('fullName')}
 										value={name}
 										onChange={(e) =>
 											setName(e.target.value)
@@ -392,9 +391,9 @@ export function LoginModal({
 
 							<div className="w-full min-w-0 [&_input]:w-full [&_[data-slot=field]]:gap-1.5">
 								<Input
-									label="Email address"
+									label={t('emailAddress')}
 									type="email"
-									placeholder="Email address"
+									placeholder={t('emailAddress')}
 									value={email}
 									onChange={(e) => setEmail(e.target.value)}
 									error={validationErrors.email}
@@ -406,7 +405,7 @@ export function LoginModal({
 
 							<div className="w-full min-w-0 [&_input]:w-full [&_[data-slot=field]]:gap-1.5">
 								<InputGroup
-									label="Password"
+									label={t('password')}
 									error={
 										validationErrors.password
 											? {
@@ -422,7 +421,7 @@ export function LoginModal({
 										type={
 											showPassword ? 'text' : 'password'
 										}
-										placeholder="Password"
+										placeholder={t('password')}
 										value={password}
 										onChange={(e) =>
 											setPassword(e.target.value)
@@ -439,8 +438,8 @@ export function LoginModal({
 											variant="ghost"
 											tooltip={
 												showPassword
-													? 'Hide password'
-													: 'Show password'
+													? t('hidePassword')
+													: t('showPassword')
 											}
 											onClick={() =>
 												setShowPassword(!showPassword)
@@ -448,8 +447,8 @@ export function LoginModal({
 											disabled={isLoading}
 											aria-label={
 												showPassword
-													? 'Hide password'
-													: 'Show password'
+													? t('hidePassword')
+													: t('showPassword')
 											}
 											icon={
 												showPassword
@@ -464,9 +463,9 @@ export function LoginModal({
 							{mode === 'register' && (
 								<div className="w-full min-w-0 [&_input]:w-full [&_[data-slot=field]]:gap-1.5">
 									<Input
-										label="Confirm password"
+										label={t('confirmPassword')}
 										type="password"
-										placeholder="Confirm password"
+										placeholder={t('confirmPassword')}
 										value={confirmPassword}
 										onChange={(e) =>
 											setConfirmPassword(e.target.value)
@@ -486,19 +485,19 @@ export function LoginModal({
 							>
 								{isLoading
 									? mode === 'register'
-										? 'Creating account...'
-										: 'Signing in...'
+										? t('createAccountLoading')
+										: t('signInLoading')
 									: mode === 'register'
-										? 'Create account'
-										: 'Sign in'}
+										? t('createAccount')
+										: t('signIn')}
 							</OrangeButton>
 					{mode === 'login' && (
 						<div className="text-center mt-1">
 							{forgotSent ? (
-								<p className="text-xs text-kumo-subtle">Check your email for a reset link.</p>
+								<p className="text-xs text-kumo-subtle">{t('checkResetEmail')}</p>
 							) : (
 								<button type="button" onClick={handleForgotPassword} disabled={forgotLoading || !email.trim()} className="text-xs text-kumo-subtle hover:text-kumo-default transition-colors disabled:opacity-40">
-									{forgotLoading ? 'Sending...' : 'Forgot password?'}
+									{forgotLoading ? t('sending') : t('forgotPassword')}
 								</button>
 							)}
 						</div>
@@ -522,8 +521,8 @@ export function LoginModal({
 								className="text-sm text-kumo-subtle hover:text-kumo-default transition-colors"
 							>
 								{mode === 'login'
-									? "New to Masidy? Create a free account"
-									: 'Already have an account? Sign in'}
+									? t('newToMasidy')
+									: t('alreadyHaveAccount')}
 							</button>
 						</div>
 					)}

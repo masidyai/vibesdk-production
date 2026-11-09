@@ -1,6 +1,7 @@
 import { Tabs } from '@cloudflare/kumo';
 import { ClockIcon, TrendUpIcon, StarIcon } from '@phosphor-icons/react';
 import type { AppSortOption } from '@/api-types';
+import { useLocalization } from '@/lib/use-localization';
 
 interface SortOption {
 	value: AppSortOption;
@@ -18,54 +19,41 @@ interface AppSortTabsProps {
 	className?: string;
 }
 
-const SORT_CONFIGURATIONS: Record<AppSortOption, SortOption> = {
-	recent: {
-		value: 'recent',
-		label: 'Recent',
-		icon: ClockIcon,
-	},
-	popular: {
-		value: 'popular',
-		label: 'Popular',
-		icon: TrendUpIcon,
-	},
-	trending: {
-		value: 'trending',
-		label: 'Trending',
-		icon: TrendUpIcon,
-	},
-	starred: {
-		value: 'starred',
-		label: 'Starred',
-		icon: StarIcon,
-	},
-};
-
 export function AppSortTabs({
 	value,
 	onValueChange,
 	availableSorts = ['recent', 'popular', 'trending'],
 	className,
 }: AppSortTabsProps) {
-	const sortOptions = availableSorts.map(
-		(sortKey) => SORT_CONFIGURATIONS[sortKey],
-	);
+	const { t } = useLocalization();
+	const sortLabels: Record<AppSortOption, string> = {
+		recent: t('sortRecent'),
+		popular: t('sortPopular'),
+		trending: t('sortTrending'),
+		starred: t('sortStarred'),
+	};
+	const sortIcons: Record<AppSortOption, SortOption['icon']> = {
+		recent: ClockIcon,
+		popular: TrendUpIcon,
+		trending: TrendUpIcon,
+		starred: StarIcon,
+	};
 
 	return (
 		<Tabs
 			value={value}
 			onValueChange={(next) => onValueChange(next as AppSortOption)}
 			className={className}
-			tabs={sortOptions.map((option) => {
-				const Icon = option.icon;
+			tabs={availableSorts.map((sortKey) => {
+				const Icon = sortIcons[sortKey];
 				return {
-					value: option.value,
+					value: sortKey,
 					label: (
 						<span className="inline-flex items-center gap-1.5">
 							<span className="h-lh flex items-center">
 								<Icon className="size-3.5" weight="duotone" />
 							</span>
-							{option.label}
+							{sortLabels[sortKey]}
 						</span>
 					),
 				};

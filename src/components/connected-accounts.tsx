@@ -24,6 +24,7 @@ import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/contexts/auth-context';
 import type { LinkedIdentitiesData, OAuthProvider } from '@/api-types';
 import { CloudflareLogo } from '@cloudflare/kumo';
+import { useLocalization } from '@/lib/use-localization';
 
 type LinkedIdentity = LinkedIdentitiesData['identities'][number];
 
@@ -71,6 +72,7 @@ const PROVIDER_META: Record<
 const PROVIDER_ORDER: OAuthProvider[] = ['github', 'google', 'cloudflare'];
 
 export function ConnectedAccounts() {
+	const { t } = useLocalization();
 	const { authProviders } = useAuth();
 	const [identities, setIdentities] = useState<LinkedIdentity[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -87,11 +89,11 @@ export function ConnectedAccounts() {
 			setIdentities(response.data?.identities ?? []);
 		} catch (error) {
 			console.error('Error loading linked identities:', error);
-			toast.error('Failed to load connected accounts');
+			toast.error(t('failedLoadConnectedAccounts'));
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [t]);
 
 	useEffect(() => {
 		loadIdentities();
@@ -106,15 +108,14 @@ export function ConnectedAccounts() {
 		if (linked) {
 			const label =
 				PROVIDER_META[linked as OAuthProvider]?.label ?? linked;
-			toast.success(`${label} account linked successfully`);
+			toast.success(`${label} ${t('accountLinkedSuccessfully')}`);
 		} else if (error) {
 			const messages: Record<string, string> = {
-				link_conflict:
-					'That provider account is already linked to another user.',
-				link_unauthorized: 'Sign in again to link a new provider.',
-				link_failed: 'Failed to link provider. Please try again.',
+				link_conflict: t('providerAlreadyLinked'),
+				link_unauthorized: t('signInAgainToLink'),
+				link_failed: t('linkProviderFailed'),
 			};
-			toast.error(messages[error] ?? 'Failed to link provider.');
+			toast.error(messages[error] ?? t('linkProviderFailed'));
 		}
 
 		if (linked || error) {
@@ -127,7 +128,7 @@ export function ConnectedAccounts() {
 				`${window.location.pathname}${query ? `?${query}` : ''}`,
 			);
 		}
-	}, []);
+	}, [t]);
 
 	const handleLink = (provider: OAuthProvider) => {
 		setPendingProvider(provider);
@@ -141,13 +142,13 @@ export function ConnectedAccounts() {
 			const response = await apiClient.unlinkProvider(providerToUnlink);
 			if (response.success) {
 				const label = PROVIDER_META[providerToUnlink].label;
-				toast.success(`${label} account unlinked`);
+				toast.success(`${label} ${t('providerAccountUnlinked')}`);
 				await loadIdentities();
 				setProviderToUnlink(null);
 			}
 		} catch (error) {
 			console.error('Error unlinking provider:', error);
-			toast.error('Failed to unlink provider');
+			toast.error(t('unlinkProviderFailed'));
 		} finally {
 			setUnlinking(false);
 		}
@@ -171,11 +172,10 @@ export function ConnectedAccounts() {
 		<div className="grid gap-4">
 			<div className="grid gap-1.5">
 				<h4 className="text-sm font-medium text-kumo-default">
-					Connected accounts
+					{t('connectedAccounts')}
 				</h4>
 				<p className="text-sm text-kumo-subtle">
-					Link multiple sign-in providers to your account. You can use
-					any linked provider to sign in.
+					{t('connectedAccountsDescription')}
 				</p>
 			</div>
 
@@ -183,7 +183,7 @@ export function ConnectedAccounts() {
 				<div className="flex items-center gap-3 py-2">
 					<Loader2 className="h-5 w-5 animate-spin text-kumo-subtle" />
 					<span className="text-sm text-kumo-subtle">
-						Loading connected accounts...
+						{t('loading')}
 					</span>
 				</div>
 			) : (
@@ -208,8 +208,8 @@ export function ConnectedAccounts() {
 										</p>
 										<p className="truncate text-sm text-kumo-subtle">
 											{isLinked
-												? identity?.email || 'Linked'
-												: 'Not connected'}
+												? identity?.email || t('linked')
+												: t('notConnected')}
 										</p>
 									</div>
 								</div>
@@ -223,7 +223,7 @@ export function ConnectedAccounts() {
 													className="gap-1"
 												>
 													<ShieldCheck className="h-3 w-3" />
-													Verified
+													{t('verified')}
 												</Badge>
 											)}
 											<Button
@@ -233,7 +233,7 @@ export function ConnectedAccounts() {
 												title={
 													canUnlink
 														? undefined
-														: 'You must keep at least one sign-in method'
+														: t('keepOneSignInMethod')
 												}
 												onClick={() =>
 													setProviderToUnlink(
@@ -243,7 +243,7 @@ export function ConnectedAccounts() {
 												className="gap-2 text-destructive hover:text-destructive"
 											>
 												<Unlink className="h-4 w-4" />
-												Unlink
+												{t('unlink')}
 											</Button>
 										</>
 									) : (
@@ -261,7 +261,7 @@ export function ConnectedAccounts() {
 											) : (
 												<Link2 className="h-4 w-4" />
 											)}
-											Link
+											{t('link')}
 										</Button>
 									)}
 								</div>
@@ -277,25 +277,21 @@ export function ConnectedAccounts() {
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Unlink provider?</AlertDialogTitle>
+						<AlertDialogTitle>{t('unlinkProviderConfirm')}</AlertDialogTitle>
 						<AlertDialogDescription>
-							You will no longer be able to sign in with your{' '}
-							{providerToUnlink
-								? PROVIDER_META[providerToUnlink].label
-								: ''}{' '}
-							account. You can re-link it at any time.
+							{t('unlinkProviderDescription')}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={unlinking}>
-							Cancel
+							{t('cancel')}
 						</AlertDialogCancel>
 						<AlertDialogAction
 							onClick={handleUnlink}
 							disabled={unlinking}
 							className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
 						>
-							{unlinking ? 'Unlinking…' : 'Unlink'}
+							{unlinking ? t('unlinking') : t('unlink')}
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

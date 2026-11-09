@@ -32,7 +32,6 @@ import {
 import { useNavigate } from 'react-router';
 import { capitalizeFirstLetter, getInitials } from '@/lib/utils';
 import { formatNumber } from '@/utils/analytics';
-import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { useUserStats, useUserActivity } from '@/hooks/use-stats';
 import { useUpdateProfile } from '@/hooks/use-profile';
@@ -40,35 +39,37 @@ import { apiClient } from '@/lib/api-client';
 import { useLimitsContext } from '@/contexts/limits-context';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { useApps } from '@/hooks/use-apps';
+import { useLocalization } from '@/lib/use-localization';
 
 const STATS = [
 	{
 		key: 'appCount' as const,
-		label: 'Total apps',
+		label: 'totalApps',
 		icon: Code,
 		iconClass: 'text-kumo-brand',
 	},
 	{
 		key: 'publicAppCount' as const,
-		label: 'Public apps',
+		label: 'publicApps',
 		icon: Globe,
 		iconClass: 'text-teal-500',
 	},
 	{
 		key: 'totalViewsReceived' as const,
-		label: 'Total views',
+		label: 'totalViews',
 		icon: Eye,
 		iconClass: 'text-purple-500',
 	},
 	{
 		key: 'totalLikesReceived' as const,
-		label: 'Total likes',
+		label: 'totalLikes',
 		icon: Star,
 		iconClass: 'text-amber-500',
 	},
 ] as const;
 
 export default function Profile() {
+	const { t, locale } = useLocalization();
 	const { user } = useAuth();
 	const navigate = useNavigate();
 	const [isEditing, setIsEditing] = React.useState(false);
@@ -109,11 +110,11 @@ export default function Profile() {
 			const res = await apiClient.uploadAvatar(file);
 			if (res.success) {
 				e.target.value = '';
-				toast.success('Avatar updated!');
+				toast.success(t('avatarUpdated'));
 			} else {
-				toast.error(res.error?.message ?? 'Upload failed');
+				toast.error(res.error?.message ?? t('uploadFailed'));
 			}
-		} catch { toast.error('Upload failed'); }
+		} catch { toast.error(t('uploadFailed')); }
 		finally { setAvatarUploading(false); }
 	};
 	const { copied: copiedUrl, copy: copyUrl } = useCopyToClipboard();
@@ -139,11 +140,11 @@ export default function Profile() {
 				bio: profileData.bio,
 				timezone: profileData.timezone,
 			});
-			toast.success('Profile updated successfully');
+			toast.success(t('profileUpdated'));
 			setIsEditing(false);
 		} catch (error) {
 			console.error('Profile update error:', error);
-			toast.error('Failed to update profile');
+			toast.error(t('profileUpdateFailed'));
 		}
 	};
 
@@ -171,12 +172,12 @@ export default function Profile() {
 			<title>
 				{user?.displayName
 					? `${user.displayName} - Profile - Masidy`
-					: 'Profile - Masidy'}
+					: `${t('profileTitle')} - Masidy`}
 			</title>
 			<main className="container mx-auto max-w-4xl px-4 py-6 sm:py-12 pb-16 sm:pb-24">
 				{/* Header */}
 				<div className="mb-10 flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-					<button type="button" className="relative group cursor-pointer" onClick={() => avatarInputRef.current?.click()} title="Change avatar">
+					<button type="button" className="relative group cursor-pointer" onClick={() => avatarInputRef.current?.click()} title={t('changeAvatar')}>
 						<Avatar className="size-20 ring-2 ring-kumo-line shadow-md sm:size-24">
 							<AvatarImage src={user?.avatarUrl} />
 							<AvatarFallback className="bg-kumo-base text-3xl font-semibold">
@@ -184,7 +185,7 @@ export default function Profile() {
 							</AvatarFallback>
 						</Avatar>
 						<div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-							<span className="text-white text-xs">{avatarUploading ? '...' : 'Edit'}</span>
+							<span className="text-white text-xs">{avatarUploading ? '...' : t('edit')}</span>
 						</div>
 					</button>
 					<input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleAvatarUpload} />
@@ -192,7 +193,7 @@ export default function Profile() {
 					<div className="min-w-0 flex-1 text-center sm:text-left">
 						<div className="mb-1.5 flex flex-col items-center gap-2 sm:flex-row sm:flex-wrap">
 							<h1 className="font-funky-mono text-xl sm:text-2xl font-semibold text-kumo-strong">
-								{user?.displayName || 'Your profile'}
+								{user?.displayName || t('yourProfile')}
 							</h1>
 							<div className="flex flex-wrap items-center justify-center gap-1.5">
 								<Badge variant="secondary" className="gap-1">
@@ -214,7 +215,7 @@ export default function Profile() {
 											className="size-3"
 											weight="fill"
 										/>
-										Verified
+										{t('verified')}
 									</Badge>
 								)}
 							</div>
@@ -230,9 +231,9 @@ export default function Profile() {
 								type="button"
 								className="text-xs text-kumo-subtle hover:text-kumo-default transition-colors"
 								onClick={() => copyUrl(`https://masidy.dev/u/${user.username}`)}
-								aria-label="Copy profile URL"
+								aria-label={t('copyProfileUrl')}
 							>
-								{copiedUrl ? 'Copied!' : 'Copy'}
+								{copiedUrl ? t('copied') : t('copy')}
 							</button>
 						</div>
 					)}
@@ -252,7 +253,7 @@ export default function Profile() {
 									onClick={handleSave}
 									loading={isSaving}
 								>
-									Save changes
+									{t('saveChanges')}
 								</Button>
 								<Button
 									variant="outline"
@@ -260,7 +261,7 @@ export default function Profile() {
 									onClick={handleCancel}
 									icon={<X className="size-4" />}
 								>
-									Cancel
+									{t('cancel')}
 								</Button>
 							</>
 						) : (
@@ -271,7 +272,7 @@ export default function Profile() {
 									onClick={handleEdit}
 									icon={<PencilSimple className="size-4" />}
 								>
-									Edit profile
+									{t('editProfile')}
 								</Button>
 								<Button
 									variant="outline"
@@ -279,7 +280,7 @@ export default function Profile() {
 									onClick={() => navigate('/settings')}
 									icon={<Gear className="size-4" />}
 								>
-									Settings
+									{t('settings')}
 								</Button>
 							</>
 						)}
@@ -292,7 +293,7 @@ export default function Profile() {
 						<div className="relative overflow-hidden rounded-xl px-4 py-4 bg-kumo-base ring ring-kumo-line/70">
 							<div className="relative grid gap-1">
 								<p className="text-3xl font-semibold tabular-nums text-kumo-strong">{buildUsage.buildsLimit >= 999999 ? buildUsage.buildsUsed : `${buildUsage.buildsUsed}/${buildUsage.buildsLimit}`}</p>
-								<p className="text-sm text-kumo-subtle">Builds / month</p>
+								<p className="text-sm text-kumo-subtle">{t('buildsPerMonth')}</p>
 							</div>
 						</div>
 					)}
@@ -315,7 +316,7 @@ export default function Profile() {
 										: formatNumber(stats?.[key] ?? 0)}
 								</p>
 								<p className="text-sm text-kumo-subtle">
-									{label}
+									{t(label)}
 								</p>
 							</div>
 						</div>
@@ -329,17 +330,17 @@ export default function Profile() {
 						onValueChange={handleTabChange}
 						className="w-fit"
 						tabs={[
-							{ value: 'about', label: 'About' },
-							{ value: 'apps', label: 'Apps' },
-							{ value: 'achievements', label: 'Achievements' },
-							{ value: 'activity', label: 'Activity' },
+							{ value: 'about', label: t('about') },
+							{ value: 'apps', label: t('apps') },
+							{ value: 'achievements', label: t('achievements') },
+							{ value: 'activity', label: t('activity') },
 						]}
 					/>
 
 					{activeTab === 'about' && (
 						<LayerCard>
 							<LayerCard.Secondary className="font-funky-mono tracking-tighter">
-								Profile information
+								{t('profileInformation')}
 							</LayerCard.Secondary>
 							<LayerCard.Primary>
 								<div className="grid gap-6">
@@ -347,7 +348,7 @@ export default function Profile() {
 										{isEditing ? (
 											<Input
 												id="displayName"
-												label="Display name"
+												label={t('displayName')}
 												value={profileData.displayName}
 												onChange={(e) =>
 													setProfileData({
@@ -360,7 +361,7 @@ export default function Profile() {
 										) : (
 											<div className="grid gap-1">
 												<p className="text-sm text-kumo-subtle">
-													Display name
+													{t('displayName')}
 												</p>
 												<p className="text-sm text-kumo-default">
 													{user?.displayName || '—'}
@@ -371,7 +372,7 @@ export default function Profile() {
 										{isEditing ? (
 											<Input
 												id="username"
-												label="Username"
+												label={t('username')}
 												value={profileData.username}
 												onChange={(e) =>
 													setProfileData({
@@ -385,18 +386,18 @@ export default function Profile() {
 										) : (
 											<div className="grid gap-1">
 												<p className="text-sm text-kumo-subtle">
-													Username
+													{t('username')}
 												</p>
 												<p className="text-sm text-kumo-default">
 													{user?.username ||
-														'Not set'}
+														t('notSet')}
 												</p>
 											</div>
 										)}
 
 										<div className="grid gap-1">
 											<p className="text-sm text-kumo-subtle">
-												Email
+												{t('email')}
 											</p>
 											<p className="flex items-center gap-2 text-sm text-kumo-default">
 												<span className="h-lh flex items-center text-kumo-subtle">
@@ -408,20 +409,17 @@ export default function Profile() {
 
 										<div className="grid gap-1">
 											<p className="text-sm text-kumo-subtle">
-												Member since
+												{t('memberSince')}
 											</p>
 											<p className="flex items-center gap-2 text-sm text-kumo-default">
 												<span className="h-lh flex items-center text-kumo-subtle">
 													<CalendarBlank className="size-4" />
 												</span>
 												{user?.createdAt
-													? format(
-															new Date(
-																user.createdAt,
-															),
-															'MMMM d, yyyy',
-														)
-													: 'Unknown'}
+													? new Intl.DateTimeFormat(locale, {
+															dateStyle: 'long',
+														}).format(new Date(user.createdAt))
+													: t('unknown')}
 											</p>
 										</div>
 									</div>
@@ -429,7 +427,7 @@ export default function Profile() {
 									{isEditing ? (
 										<InputArea
 											id="bio"
-											label="Bio"
+											label={t('bio')}
 											value={profileData.bio}
 											onChange={(e) =>
 												setProfileData({
@@ -437,17 +435,17 @@ export default function Profile() {
 													bio: e.target.value,
 												})
 											}
-											placeholder="Tell us about yourself..."
+											placeholder={t('bioPlaceholder')}
 											rows={4}
 										/>
 									) : (
 										<div className="grid gap-1">
 											<p className="text-sm text-kumo-subtle">
-												Bio
+												{t('bio')}
 											</p>
 											<p className="text-sm text-kumo-default">
 												{user?.bio ||
-													'No bio yet — hit edit to add one!'}
+													t('noBioYet')}
 											</p>
 										</div>
 									)}
@@ -459,7 +457,7 @@ export default function Profile() {
 					{activeTab === 'apps' && (
 						<LayerCard>
 							<LayerCard.Secondary className="font-funky-mono tracking-tighter">
-								Recent apps
+								{t('recentApps')}
 							</LayerCard.Secondary>
 							<LayerCard.Primary>
 								{appsLoading ? (
@@ -498,13 +496,10 @@ export default function Profile() {
 															)}
 															<span className="text-xs text-kumo-subtle">
 																{app.createdAt
-																	? format(
-																			new Date(
-																				app.createdAt,
-																			),
-																			'MMM d, yyyy',
-																		)
-																	: 'Recently'}
+																	? new Intl.DateTimeFormat(locale, {
+																			dateStyle: 'medium',
+																		}).format(new Date(app.createdAt))
+																	: t('recently')}
 															</span>
 														</div>
 													</div>
@@ -517,7 +512,7 @@ export default function Profile() {
 															: 'secondary'
 													}
 												>
-													{app.visibility}
+													{t(app.visibility === 'public' ? 'visibilityPublic' : 'visibilityPrivate')}
 												</Badge>
 											</button>
 										))}
@@ -532,8 +527,8 @@ export default function Profile() {
 												weight="duotone"
 											/>
 										}
-										title="No apps yet"
-										description="Build something fun — your first app is one prompt away."
+										title={t('noAppsYet')}
+										description={t('noAppsYetDescription')}
 										contents={
 											<Button
 												variant="primary"
@@ -542,7 +537,7 @@ export default function Profile() {
 													navigate('/chat')
 												}
 											>
-												Create your first app
+												{t('createYourFirstApp')}
 											</Button>
 										}
 									/>
@@ -554,7 +549,7 @@ export default function Profile() {
 					{activeTab === 'achievements' && (
 						<LayerCard>
 							<LayerCard.Secondary className="font-funky-mono tracking-tighter">
-								Achievements
+								{t('achievements')}
 							</LayerCard.Secondary>
 							<LayerCard.Primary>
 								{statsLoading ? (
@@ -580,8 +575,7 @@ export default function Profile() {
 															{achievement}
 														</p>
 														<p className="text-sm text-kumo-subtle">
-															Unlocked — nice
-															work!
+															{t('unlockedNiceWork')}
 														</p>
 													</div>
 												</div>
@@ -598,8 +592,8 @@ export default function Profile() {
 												weight="duotone"
 											/>
 										}
-										title="No achievements yet"
-										description="Create apps and share them to unlock badges."
+										title={t('noAchievements')}
+										description={t('noAchievementsDescription')}
 									/>
 								)}
 							</LayerCard.Primary>
@@ -609,7 +603,7 @@ export default function Profile() {
 					{activeTab === 'activity' && (
 						<LayerCard>
 							<LayerCard.Secondary className="font-funky-mono tracking-tighter">
-								Activity
+								{t('activity')}
 							</LayerCard.Secondary>
 							<LayerCard.Primary>
 								{activityLoading ? (
@@ -642,13 +636,13 @@ export default function Profile() {
 														<span className="font-medium">
 															{activity.type ===
 																'created' &&
-																'Created'}
+																t('created')}
 															{activity.type ===
 																'updated' &&
-																'Updated'}
+																t('updated')}
 															{activity.type ===
 																'favorited' &&
-																'Favorited'}
+																t('favorited')}
 														</span>{' '}
 														<span className="text-kumo-subtle">
 															{activity.title}
@@ -656,13 +650,11 @@ export default function Profile() {
 													</p>
 													<p className="text-xs text-kumo-subtle">
 														{activity.timestamp
-															? format(
-																	new Date(
-																		activity.timestamp,
-																	),
-																	'MMM d, yyyy h:mm a',
-																)
-															: 'Recently'}
+															? new Intl.DateTimeFormat(locale, {
+																	dateStyle: 'medium',
+																	timeStyle: 'short',
+																}).format(new Date(activity.timestamp))
+															: t('recently')}
 													</p>
 												</div>
 											</div>
@@ -678,8 +670,8 @@ export default function Profile() {
 												weight="duotone"
 											/>
 										}
-										title="No recent activity"
-										description="Your creations and updates will show up here."
+										title={t('noRecentActivity')}
+										description={t('noRecentActivityDescription')}
 									/>
 								)}
 							</LayerCard.Primary>

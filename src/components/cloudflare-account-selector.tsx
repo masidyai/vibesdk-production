@@ -3,7 +3,7 @@
  * Allows users to select their active Cloudflare account and AI Gateway
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button, DropdownMenu, LayerCard } from '@cloudflare/kumo';
@@ -22,6 +22,7 @@ import { useLimitsContext } from '@/contexts/limits-context';
 import { CloudflareLogoThemed } from './shared/CloudflareLogoThemed';
 import { startCloudflareConnect } from '@/lib/cloudflare-connect';
 import { ArrowSquareOutIcon, SignOutIcon } from '@phosphor-icons/react';
+import { useLocalization } from '@/lib/use-localization';
 
 interface CloudflareAccount {
 	id: string;
@@ -51,6 +52,7 @@ interface Gateway {
 }
 
 export function CloudflareAccountSelector() {
+	const { t } = useLocalization();
 	const [accounts, setAccounts] = useState<CloudflareAccount[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
@@ -93,12 +95,7 @@ export function CloudflareAccountSelector() {
 		}
 	};
 
-	// Fetch accounts and gateways
-	useEffect(() => {
-		fetchAccounts();
-	}, []);
-
-	const fetchAccounts = async ({ refresh = false }: { refresh?: boolean } = {}) => {
+	const fetchAccounts = useCallback(async ({ refresh = false }: { refresh?: boolean } = {}) => {
 		try {
 			if (refresh) {
 				setRefreshing(true);
@@ -150,16 +147,21 @@ export function CloudflareAccountSelector() {
 			}
 		} catch (error) {
 			console.error('Error fetching accounts:', error);
-			toast.error('Failed to load Cloudflare accounts');
+			toast.error(t('failedLoadCloudflareAccounts'));
 		} finally {
 			setLoading(false);
 			setRefreshing(false);
 		}
-	};
+	}, [t]);
+
+	// Fetch accounts and gateways
+	useEffect(() => {
+		void fetchAccounts();
+	}, [fetchAccounts]);
 
 	const handleRefresh = async () => {
 		await fetchAccounts({ refresh: true });
-		toast.success('Refreshed Cloudflare accounts and gateways');
+		toast.success(t('refreshedCloudflareAccounts'));
 	};
 
 	// Update available gateways when account changes
@@ -180,7 +182,7 @@ export function CloudflareAccountSelector() {
 	// Save selection
 	const handleSave = async () => {
 		if (!selectedAccountId || !selectedGatewayId) {
-			toast.error('Please select both an account and a gateway');
+			toast.error(t('selectAccountAndGateway'));
 			return;
 		}
 
@@ -189,7 +191,7 @@ export function CloudflareAccountSelector() {
 			const response = await apiClient.setCloudflareSelection(selectedAccountId, selectedGatewayId);
 
 			if (response.success) {
-				toast.success('Cloudflare configuration saved successfully');
+				toast.success(t('cloudflareConfigurationSaved'));
 				// Refresh the page to update the badge
 				window.location.reload();
 			}
@@ -205,7 +207,7 @@ export function CloudflareAccountSelector() {
 	const handleDisconnect = async () => {
 		try {
 			await apiClient.disconnectCloudflare();
-			toast.success('Disconnected from Cloudflare. You can reconnect anytime.');
+			toast.success(t('disconnectedCloudflare'));
 			await refreshLimits?.();
 			setTimeout(() => window.location.reload(), 500);
 		} catch (error) {
@@ -222,7 +224,7 @@ export function CloudflareAccountSelector() {
 			<span className="h-lh flex items-center">
 				<CloudflareLogoThemed className="size-5" />
 			</span>
-			<span>Cloudflare AI Gateway</span>
+			<span>{t('cloudflareGatewayTitle')}</span>
 		</div>
 	);
 
@@ -246,12 +248,12 @@ export function CloudflareAccountSelector() {
 				<LayerCard.Primary>
 					<div className="grid gap-4">
 						<p className="text-sm text-kumo-subtle">
-							You haven't connected any Cloudflare accounts yet.
+							{t('noCloudflareAccounts')}
 						</p>
 						<div>
 							<Button onClick={handleReconnect} variant="secondary" className="gap-2">
 								<CloudflareLogo variant="glyph" className="size-4" />
-								Connect Cloudflare
+								{t('connectCloudflare')}
 							</Button>
 						</div>
 					</div>
@@ -277,7 +279,7 @@ export function CloudflareAccountSelector() {
 							<span className="h-lh flex items-center">
 								<CheckCircle2 className="size-3.5" />
 							</span>
-							<span>Connected</span>
+							<span>{t('connected')}</span>
 						</div>
 					)}
 					{!isConnected && (
@@ -285,7 +287,7 @@ export function CloudflareAccountSelector() {
 							<span className="h-lh flex items-center">
 								<AlertCircle className="size-3.5" />
 							</span>
-							<span>Not connected</span>
+							<span>{t('notConnected')}</span>
 						</div>
 					)}
 					{isConnected && (
@@ -296,7 +298,7 @@ export function CloudflareAccountSelector() {
 								shape="square"
 								onClick={handleRefresh}
 								disabled={refreshing}
-								aria-label="Refresh accounts and gateways"
+								aria-label={t('refreshAccountsGateways')}
 							>
 								<RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} />
 							</Button>
@@ -307,7 +309,7 @@ export function CloudflareAccountSelector() {
 											variant="ghost"
 											size="sm"
 											shape="square"
-											aria-label="Account actions"
+											aria-label={t('accountActions')}
 										>
 											<MoreVertical className="size-4" />
 										</Button>
@@ -319,7 +321,7 @@ export function CloudflareAccountSelector() {
                       icon={ArrowSquareOutIcon}
 											onClick={() => window.open(gatewayDashUrl, '_blank', 'noopener,noreferrer')}
 										>
-											View gateway
+											{t('viewGateway')}
 										</DropdownMenu.Item>
 									)}
 									<DropdownMenu.Item
@@ -327,7 +329,7 @@ export function CloudflareAccountSelector() {
 										onClick={handleDisconnect}
 										variant="danger"
 									>
-										Disconnect
+										{t('disconnect')}
 									</DropdownMenu.Item>
 								</DropdownMenu.Content>
 							</DropdownMenu>
@@ -339,12 +341,12 @@ export function CloudflareAccountSelector() {
 				{!isConnected ? (
 					<div className="grid gap-4">
 						<p className="text-sm text-kumo-subtle">
-							Connect your Cloudflare account to use your own AI Gateway and credits.
+							{t('connectCloudflareGatewayDescription')}
 						</p>
 						<div>
 							<Button onClick={handleReconnect} variant="secondary" className="gap-2">
 								<CloudflareLogo variant="glyph" className="size-4" />
-								Connect Cloudflare
+								{t('connectCloudflare')}
 							</Button>
 						</div>
 					</div>
@@ -353,12 +355,10 @@ export function CloudflareAccountSelector() {
 						<div className="flex items-start justify-between gap-4 rounded-lg ring ring-kumo-line px-4 py-3">
 							<div className="grid gap-1.5">
 								<Label htmlFor="ai-gateway-toggle" className="text-sm font-medium">
-									Use my AI Gateway
+									{t('useMyAiGateway')}
 								</Label>
 								<p className="text-sm text-kumo-subtle">
-									When enabled, requests run through your Cloudflare AI Gateway and
-									use your own credits. When disabled, the platform's free tier and
-									limits apply.
+									{t('aiGatewayPreferenceDescription')}
 								</p>
 							</div>
 							<Switch
@@ -370,10 +370,10 @@ export function CloudflareAccountSelector() {
 						</div>
 
 						<div className="grid gap-1.5">
-							<Label htmlFor="account-select">Cloudflare account</Label>
+							<Label htmlFor="account-select">{t('cloudflareAccount')}</Label>
 							<Select value={selectedAccountId || undefined} onValueChange={handleAccountChange}>
 								<SelectTrigger id="account-select" className="w-full">
-									<SelectValue placeholder="Select an account" />
+									<SelectValue placeholder={t('selectAccount')} />
 								</SelectTrigger>
 								<SelectContent>
 									{accounts.map((account) => (
@@ -391,14 +391,14 @@ export function CloudflareAccountSelector() {
 						</div>
 
 						<div className="grid gap-1.5">
-							<Label htmlFor="gateway-select">AI Gateway</Label>
+							<Label htmlFor="gateway-select">{t('aiGateway')}</Label>
 							<Select
 								value={selectedGatewayId || undefined}
 								onValueChange={setSelectedGatewayId}
 								disabled={availableGateways.length === 0}
 							>
 								<SelectTrigger id="gateway-select" className="w-full">
-									<SelectValue placeholder="Select a gateway" />
+									<SelectValue placeholder={t('selectGateway')} />
 								</SelectTrigger>
 								<SelectContent>
 									{availableGateways.map((gateway) => (
@@ -410,12 +410,12 @@ export function CloudflareAccountSelector() {
 							</Select>
 							{selectedGateway && selectedGateway.creditsRemaining !== null && (
 								<p className="text-sm text-kumo-subtle">
-									Current balance: ${selectedGateway.creditsRemaining.toFixed(2)}
+									{t('currentBalance')}: ${selectedGateway.creditsRemaining.toFixed(2)}
 								</p>
 							)}
 							{availableGateways.length === 0 && selectedAccountId && (
 								<p className="text-sm text-amber-600">
-									No gateways available for this account. Please create one in your Cloudflare dashboard.
+									{t('noGatewaysAvailable')}
 								</p>
 							)}
 						</div>
@@ -428,10 +428,10 @@ export function CloudflareAccountSelector() {
 								{saving ? (
 									<>
 										<Loader2 className="size-4 animate-spin" />
-										Saving...
+										{t('saving')}
 									</>
 								) : (
-									'Save configuration'
+									t('saveConfiguration')
 								)}
 							</Button>
 						</div>

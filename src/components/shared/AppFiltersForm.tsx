@@ -2,6 +2,7 @@ import React from 'react';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react';
 import { Input, Button } from '@cloudflare/kumo';
 import type { TimePeriod, AppSortOption } from '@/api-types';
+import { useLocalization } from '@/lib/use-localization';
 
 interface AppFiltersFormProps {
 	// Search props
@@ -33,10 +34,11 @@ export const AppFiltersForm: React.FC<AppFiltersFormProps> = ({
 	searchQuery,
 	onSearchChange,
 	onSearchSubmit,
-	searchPlaceholder = 'Search apps...',
+	searchPlaceholder,
 	showSearchButton = false,
 	className = '',
 }) => {
+	const { t } = useLocalization();
 	return (
 		<div className={`max-w-4xl ${className}`}>
 			<form onSubmit={onSearchSubmit} className="flex gap-2 mb-4">
@@ -47,14 +49,14 @@ export const AppFiltersForm: React.FC<AppFiltersFormProps> = ({
 					/>
 					<Input
 						type="text"
-						placeholder={searchPlaceholder}
+						placeholder={searchPlaceholder ?? t('searchAppsPlaceholder')}
 						value={searchQuery}
 						onChange={(e) => onSearchChange(e.target.value)}
 						className="pl-10 w-90"
 					/>
 				</div>
 
-				{showSearchButton && <Button type="submit">Search</Button>}
+				{showSearchButton && <Button type="submit">{t('searchButton')}</Button>}
 			</form>
 		</div>
 	);

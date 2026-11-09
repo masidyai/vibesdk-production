@@ -8,8 +8,8 @@ import { apiClient } from '@/lib/api-client';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { Zap } from 'lucide-react';
+import { useLocalization } from '@/lib/use-localization';
 
-const PLAN_NAMES: Record<string, string> = { free: 'Free', pro: 'Pro', team: 'Team', enterprise: 'Enterprise' };
 const PLAN_COLORS: Record<string, string> = {
     free: 'bg-kumo-tint text-kumo-default',
     pro: 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300',
@@ -18,6 +18,7 @@ const PLAN_COLORS: Record<string, string> = {
 };
 
 export function UsageCard() {
+    const { t, locale } = useLocalization();
     const { data, loading } = useLimitsContext();
     const [upgrading, setUpgrading] = useState(false);
 
@@ -26,6 +27,7 @@ export function UsageCard() {
     const buildsUsed = usage?.buildsUsed ?? 0;
     const buildsLimit = usage?.buildsLimit ?? 10;
     const periodEnd = usage?.periodEnd ? new Date(usage.periodEnd) : null;
+    const planName = plan === 'pro' ? t('planPro') : plan === 'team' ? t('planTeam') : plan === 'enterprise' ? t('planEnterprise') : t('planFree');
     const isUnlimited = buildsLimit >= 999999;
     const pct = isUnlimited ? 0 : Math.min(100, Math.round((buildsUsed / buildsLimit) * 100));
 
@@ -36,10 +38,10 @@ export function UsageCard() {
             if (res.success && res.data?.url) {
                 window.location.href = res.data.url;
             } else {
-                toast.error(res.error?.message ?? 'Failed to start checkout');
+                toast.error(res.error?.message ?? t('checkoutFailed'));
             }
         } catch {
-            toast.error('Failed to start checkout');
+            toast.error(t('checkoutFailed'));
         } finally {
             setUpgrading(false);
         }
@@ -52,10 +54,10 @@ export function UsageCard() {
             if (res.success && res.data?.url) {
                 window.location.href = res.data.url;
             } else {
-                toast.error(res.error?.message ?? 'Failed to open billing portal');
+                toast.error(res.error?.message ?? t('billingPortalFailed'));
             }
         } catch {
-            toast.error('Failed to open billing portal');
+            toast.error(t('billingPortalFailed'));
         } finally {
             setUpgrading(false);
         }
@@ -67,25 +69,25 @@ export function UsageCard() {
                 <div className="flex items-center justify-between w-full">
                     <div className="flex items-center gap-2">
                         <Zap className="size-4" />
-                        <span>Plan &amp; Usage</span>
+                        <span>{t('planAndUsage')}</span>
                     </div>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${PLAN_COLORS[plan]}`}>
-                        {PLAN_NAMES[plan]}
+                        {planName}
                     </span>
                 </div>
             </LayerCard.Secondary>
             <LayerCard.Primary>
                 {loading ? (
                     <div className="h-12 flex items-center">
-                        <span className="text-sm text-kumo-subtle">Loading usage...</span>
+                        <span className="text-sm text-kumo-subtle">{t('loadingUsage')}</span>
                     </div>
                 ) : (
                     <div className="grid gap-4">
                         <div className="grid gap-2">
                             <div className="flex items-center justify-between text-sm">
-                                <span className="text-kumo-subtle">Builds this month</span>
+                                <span className="text-kumo-subtle">{t('buildsThisMonth')}</span>
                                 <span className="font-medium text-kumo-default">
-                                    {isUnlimited ? `${buildsUsed} (unlimited)` : `${buildsUsed} / ${buildsLimit}`}
+                                    {isUnlimited ? `${buildsUsed} (${t('unlimited')})` : `${buildsUsed} / ${buildsLimit}`}
                                 </span>
                             </div>
                             {!isUnlimited && (
@@ -98,7 +100,7 @@ export function UsageCard() {
                             )}
                             {periodEnd && (
                                 <p className="text-xs text-kumo-subtle">
-                                    Resets {periodEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                    {t('resets')} {periodEnd.toLocaleDateString(locale, { month: 'short', day: 'numeric' })}
                                 </p>
                             )}
                         </div>
@@ -106,47 +108,47 @@ export function UsageCard() {
                         {plan === 'free' && (
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <div className="rounded-lg border border-kumo-line p-3 grid gap-1.5">
-                                    <p className="text-sm font-semibold">Pro — $19/mo</p>
-                                    <p className="text-xs text-kumo-subtle">50 credits/month</p>
-                                    <Button variant="primary" size="sm" onClick={() => handleUpgrade('pro')} loading={upgrading} className="w-full">Upgrade to Pro</Button>
+                                    <p className="text-sm font-semibold">{t('planPro')} — $19{t('perMonth')}</p>
+                                    <p className="text-xs text-kumo-subtle">50 {t('creditsPerMonth')}</p>
+                                    <Button variant="primary" size="sm" onClick={() => handleUpgrade('pro')} loading={upgrading} className="w-full">{t('upgradeToPro')}</Button>
                                 </div>
                                 <div className="rounded-lg border border-kumo-line p-3 grid gap-1.5">
-                                    <p className="text-sm font-semibold">Team — $49/mo</p>
-                                    <p className="text-xs text-kumo-subtle">200 credits/month</p>
-                                    <Button variant="secondary" size="sm" onClick={() => handleUpgrade('team')} loading={upgrading} className="w-full">Get Team</Button>
+                                    <p className="text-sm font-semibold">{t('planTeam')} — $49{t('perMonth')}</p>
+                                    <p className="text-xs text-kumo-subtle">200 {t('creditsPerMonth')}</p>
+                                    <Button variant="secondary" size="sm" onClick={() => handleUpgrade('team')} loading={upgrading} className="w-full">{t('getTeam')}</Button>
                                 </div>
                                 <div className="rounded-lg border border-kumo-line p-3 grid gap-1.5">
-                                    <p className="text-sm font-semibold">Enterprise — $199/mo</p>
-                                    <p className="text-xs text-kumo-subtle">1,000 credits/month</p>
-                                    <Button variant="secondary" size="sm" onClick={() => handleUpgrade('enterprise')} loading={upgrading} className="w-full">Get Enterprise</Button>
+                                    <p className="text-sm font-semibold">{t('planEnterprise')} — $199{t('perMonth')}</p>
+                                    <p className="text-xs text-kumo-subtle">1,000 {t('creditsPerMonth')}</p>
+                                    <Button variant="secondary" size="sm" onClick={() => handleUpgrade('enterprise')} loading={upgrading} className="w-full">{t('getEnterprise')}</Button>
                                 </div>
                             </div>
                         )}
                         {plan === 'pro' && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div className="rounded-lg border border-kumo-line p-3 grid gap-1.5">
-                                    <p className="text-sm font-semibold">Team — $49/mo</p>
-                                    <p className="text-xs text-kumo-subtle">200 credits/month</p>
-                                    <Button variant="primary" size="sm" onClick={() => handleUpgrade('team')} loading={upgrading} className="w-full">Upgrade to Team</Button>
+                                    <p className="text-sm font-semibold">{t('planTeam')} — $49{t('perMonth')}</p>
+                                    <p className="text-xs text-kumo-subtle">200 {t('creditsPerMonth')}</p>
+                                    <Button variant="primary" size="sm" onClick={() => handleUpgrade('team')} loading={upgrading} className="w-full">{t('upgradeToTeam')}</Button>
                                 </div>
                                 <div className="rounded-lg border border-kumo-line p-3 grid gap-1.5">
-                                    <p className="text-sm font-semibold">Enterprise — $199/mo</p>
-                                    <p className="text-xs text-kumo-subtle">1,000 credits/month</p>
-                                    <Button variant="secondary" size="sm" onClick={() => handleUpgrade('enterprise')} loading={upgrading} className="w-full">Get Enterprise</Button>
+                                    <p className="text-sm font-semibold">{t('planEnterprise')} — $199{t('perMonth')}</p>
+                                    <p className="text-xs text-kumo-subtle">1,000 {t('creditsPerMonth')}</p>
+                                    <Button variant="secondary" size="sm" onClick={() => handleUpgrade('enterprise')} loading={upgrading} className="w-full">{t('getEnterprise')}</Button>
                                 </div>
                             </div>
                         )}
                         {plan === 'team' && (
                             <div className="rounded-lg border border-kumo-line p-3 grid gap-1.5">
-                                <p className="text-sm font-semibold">Enterprise — $199/mo</p>
-                                <p className="text-xs text-kumo-subtle">1,000 credits/month — for power teams</p>
-                                <Button variant="primary" size="sm" onClick={() => handleUpgrade('enterprise')} loading={upgrading} className="w-full">Upgrade to Enterprise</Button>
+                                <p className="text-sm font-semibold">{t('planEnterprise')} — $199{t('perMonth')}</p>
+                                <p className="text-xs text-kumo-subtle">1,000 {t('creditsPerMonthPowerTeams')}</p>
+                                <Button variant="primary" size="sm" onClick={() => handleUpgrade('enterprise')} loading={upgrading} className="w-full">{t('upgradeToEnterprise')}</Button>
                             </div>
                         )}
                         {plan !== 'free' && (
                             <div>
                                 <Button variant="secondary" size="sm" onClick={handleManage} loading={upgrading}>
-                                    Manage subscription
+                                    {t('manageSubscription')}
                                 </Button>
                             </div>
                         )}

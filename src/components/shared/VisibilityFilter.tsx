@@ -1,5 +1,6 @@
 import { Tabs } from '@cloudflare/kumo';
 import { GlobeIcon, LockIcon, SparkleIcon } from '@phosphor-icons/react';
+import { useLocalization } from '@/lib/use-localization';
 
 interface VisibilityFilterProps {
 	value: string;
@@ -7,29 +8,17 @@ interface VisibilityFilterProps {
 	className?: string;
 }
 
-const visibilityOptions = [
-	{
-		value: 'all',
-		label: 'All',
-		icon: SparkleIcon,
-	},
-	{
-		value: 'public',
-		label: 'Public',
-		icon: GlobeIcon,
-	},
-	{
-		value: 'private',
-		label: 'Private',
-		icon: LockIcon,
-	},
-] as const;
-
 export function VisibilityFilter({
 	value,
 	onChange,
 	className,
 }: VisibilityFilterProps) {
+	const { t } = useLocalization();
+	const visibilityOptions = [
+		{ value: 'all', label: t('visibilityAll'), icon: SparkleIcon },
+		{ value: 'public', label: t('visibilityPublic'), icon: GlobeIcon },
+		{ value: 'private', label: t('visibilityPrivate'), icon: LockIcon },
+	] as const;
 	return (
 		<Tabs
 			value={value}

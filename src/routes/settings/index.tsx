@@ -42,6 +42,7 @@ import { UsageCard } from '@/components/usage-card';
 import { useLimitsContext } from '@/contexts/limits-context';
 import { ConnectedAccounts } from '@/components/connected-accounts';
 import { BiohazardIcon, TrashIcon } from '@phosphor-icons/react';
+import { useLocalization } from '@/lib/use-localization';
 
 type CreatedApiKey = {
 	key: string;
@@ -86,6 +87,7 @@ async function fetchApiKeys(): Promise<ApiKeysData> {
 }
 
 export default function SettingsPage() {
+	const { t, locale } = useLocalization();
 	const { user, logout } = useAuth();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
@@ -96,16 +98,16 @@ export default function SettingsPage() {
 		if (!status) return;
 
 		if (status === 'connected') {
-			toast.success('Cloudflare connected successfully');
+			toast.success(t('cloudflareConnected'));
 		} else {
 			const reason = searchParams.get('reason');
 			const messages: Record<string, string> = {
-				connect_endpoint_changed: 'Please try connecting Cloudflare again.',
-				session_mismatch: 'Your session changed during connection. Please try again.',
-				missing_verifier: 'Cloudflare connection expired. Please try again.',
-				invalid_state: 'Cloudflare connection could not be verified. Please try again.',
+				connect_endpoint_changed: t('connectCloudflareAgain'),
+				session_mismatch: t('cloudflareSessionChanged'),
+				missing_verifier: t('cloudflareConnectionExpired'),
+				invalid_state: t('cloudflareVerificationFailed'),
 			};
-			toast.error(messages[reason ?? ''] ?? 'Failed to connect Cloudflare. Please try again.');
+			toast.error(messages[reason ?? ''] ?? t('cloudflareConnectFailed'));
 		}
 
 		const next = new URLSearchParams(searchParams);
@@ -113,7 +115,7 @@ export default function SettingsPage() {
 		next.delete('reason');
 		next.delete('accounts');
 		setSearchParams(next, { replace: true });
-	}, [searchParams, setSearchParams]);
+	}, [searchParams, setSearchParams, t]);
 	const activeSessionsQuery = useQuery({
 		queryKey: queryKeys.account.settings.activeSessions(user?.id),
 		queryFn: fetchActiveSessions,
@@ -150,9 +152,9 @@ export default function SettingsPage() {
 			await apiClient.deleteAccount();
 			await logout();
 			navigate('/');
-			toast.success('Account deleted successfully');
+			toast.success(t('accountDeleted'));
 		} catch (_err) {
-			toast.error('Failed to delete account.');
+			toast.error(t('accountDeleteFailed'));
 		}
 	};
 
@@ -166,14 +168,14 @@ export default function SettingsPage() {
 			}
 		},
 		onSuccess: () => {
-			toast.success('Session revoked successfully');
+			toast.success(t('sessionRevoked'));
 			void queryClient.invalidateQueries({
 				queryKey: queryKeys.account.settings.activeSessions(user?.id),
 			});
 		},
 		onError: (error) => {
 			console.error('Error revoking session:', error);
-			toast.error('Failed to revoke session');
+			toast.error(t('sessionRevokeFailed'));
 		},
 	});
 
@@ -195,7 +197,7 @@ export default function SettingsPage() {
 			});
 			setShowCreatedKey(true);
 			resetCreatedKeyCopy();
-			toast.success('API key created');
+			toast.success(t('apiKeyCreated'));
 			void queryClient.invalidateQueries({
 				queryKey: queryKeys.account.settings.apiKeys(user?.id),
 			});
@@ -203,7 +205,7 @@ export default function SettingsPage() {
 		},
 		onError: (error) => {
 			console.error('Error creating API key:', error);
-			toast.error('Failed to create API key');
+			toast.error(t('apiKeyCreateFailed'));
 		},
 	});
 
@@ -217,7 +219,7 @@ export default function SettingsPage() {
 			}
 		},
 		onSuccess: () => {
-			toast.success('API key revoked');
+			toast.success(t('apiKeyRevoked'));
 			setKeyToRevoke(null);
 			setRevokeError(undefined);
 			void queryClient.invalidateQueries({
@@ -229,7 +231,7 @@ export default function SettingsPage() {
 			setRevokeError(
 				error instanceof Error
 					? error.message
-					: 'Failed to revoke API key',
+					: t('apiKeyRevokeFailed'),
 			);
 		},
 	});
@@ -241,18 +243,18 @@ export default function SettingsPage() {
 
 	const handleChangePassword = async () => {
 		if (!pwNew || !pwCurrent) return;
-		if (pwNew !== pwConfirm) { toast.error('Passwords do not match'); return; }
-		if (pwNew.length < 8) { toast.error('Password must be at least 8 characters'); return; }
+		if (pwNew !== pwConfirm) { toast.error(t('passwordsDoNotMatch')); return; }
+		if (pwNew.length < 8) { toast.error(t('passwordMinLength')); return; }
 		setPwLoading(true);
 		try {
 			const res = await apiClient.changePassword({ currentPassword: pwCurrent, newPassword: pwNew, confirmPassword: pwConfirm });
 			if (res.success) {
-				toast.success('Password changed successfully');
+				toast.success(t('passwordChanged'));
 				setPwCurrent(''); setPwNew(''); setPwConfirm('');
 			} else {
-				toast.error(res.error?.message ?? 'Failed to change password');
+				toast.error(res.error?.message ?? t('passwordChangeFailed'));
 			}
-		} catch (_e) { toast.error('Failed to change password'); }
+		} catch (_e) { toast.error(t('passwordChangeFailed')); }
 		finally { setPwLoading(false); }
 	};
 
@@ -278,21 +280,21 @@ export default function SettingsPage() {
 	useEffect(() => {
 		if (!apiKeysError) return;
 		console.error('Error loading API keys:', apiKeysError);
-		toast.error('Failed to load API keys');
-	}, [apiKeysError]);
+		toast.error(t('failedLoadApiKeys'));
+	}, [apiKeysError, t]);
 
 	return (
 		<div className="relative">
-			<title>Settings - Masidy</title>
+			<title>{t('settings')} - Masidy</title>
 			<main className="container mx-auto px-4 py-8 sm:py-16 max-w-4xl pb-24 sm:pb-48">
 				<div className="grid gap-8">
 					{/* Page Header */}
 					<div className="grid gap-1.5 mb-4">
 						<h1 className="text-2xl sm:text-4xl font-semibold font-funky-mono text-kumo-default">
-							Settings
+							{t('settings')}
 						</h1>
 						<p className="text-sm text-kumo-subtle font-funky-mono">
-							Manage your account settings and preferences
+							{t('settingsDescription')}
 						</p>
 					</div>
 					<UsageCard />
@@ -302,12 +304,12 @@ export default function SettingsPage() {
 						<summary className="cursor-pointer list-none">
 							<LayerCard className="hover:ring-kumo-brand/30 transition-shadow">
 								<LayerCard.Secondary className="font-funky-mono tracking-tighter flex items-center justify-between">
-									<span>Advanced — Connect your own Cloudflare account</span>
-									<span className="text-xs font-normal text-kumo-subtle group-open:hidden">Expand</span>
-									<span className="text-xs font-normal text-kumo-subtle hidden group-open:inline">Collapse</span>
+									<span>{t('advancedCloudflare')}</span>
+									<span className="text-xs font-normal text-kumo-subtle group-open:hidden">{t('expand')}</span>
+									<span className="text-xs font-normal text-kumo-subtle hidden group-open:inline">{t('collapse')}</span>
 								</LayerCard.Secondary>
 								<LayerCard.Primary>
-									<p className="text-sm text-kumo-subtle">For self-hosted deployments or power users who want to use their own Cloudflare AI Gateway and credits.</p>
+									<p className="text-sm text-kumo-subtle">{t('cloudflareAdvancedDescription')}</p>
 								</LayerCard.Primary>
 							</LayerCard>
 						</summary>
@@ -321,11 +323,11 @@ export default function SettingsPage() {
 				<summary className="cursor-pointer list-none">
 					<LayerCard className="hover:ring-kumo-brand/30 transition-shadow">
 						<LayerCard.Secondary className="font-funky-mono tracking-tighter flex items-center justify-between">
-							<div className="flex items-center gap-2"><Key className="size-4" /><span>Developer — API Keys</span></div>
-							<span className="text-xs font-normal text-kumo-subtle group-open:hidden">Expand</span>
-							<span className="text-xs font-normal text-kumo-subtle hidden group-open:inline">Collapse</span>
+							<div className="flex items-center gap-2"><Key className="size-4" /><span>{t('developerApiKeys')}</span></div>
+							<span className="text-xs font-normal text-kumo-subtle group-open:hidden">{t('expand')}</span>
+							<span className="text-xs font-normal text-kumo-subtle hidden group-open:inline">{t('collapse')}</span>
 						</LayerCard.Secondary>
-						<LayerCard.Primary><p className="text-sm text-kumo-subtle">API keys let you use Masidy programmatically from your own code or CI/CD pipelines.</p></LayerCard.Primary>
+						<LayerCard.Primary><p className="text-sm text-kumo-subtle">{t('apiKeysDescription')}</p></LayerCard.Primary>
 					</LayerCard>
 				</summary>
 				<div className="mt-2">
@@ -335,7 +337,7 @@ export default function SettingsPage() {
 								<span className="flex items-center">
 									<Key className="size-4" />
 								</span>
-								<span>API keys</span>
+								<span>{t('apiKeys')}</span>
 							</div>
 						</LayerCard.Secondary>
 						<LayerCard.Primary>
@@ -343,12 +345,10 @@ export default function SettingsPage() {
 								<div className="flex items-start justify-between gap-4">
 									<div className="grid gap-1.5">
 										<h4 className="text-sm font-medium text-kumo-default">
-											Masidy API keys
+											{t('masidyApiKeys')}
 										</h4>
 										<p className="text-sm text-kumo-subtle">
-											Use these keys to authenticate
-											external SDK clients. The full key
-											is shown only once when created.
+											{t('apiKeysDetails')}
 										</p>
 									</div>
 
@@ -373,7 +373,7 @@ export default function SettingsPage() {
 													className="gap-2"
 												>
 													<Key className="size-4" />
-													Create API key
+													{t('createApiKey')}
 												</Button>
 											)}
 										/>
@@ -381,13 +381,13 @@ export default function SettingsPage() {
 											<div className="mb-4 grid gap-1.5">
 												<DialogTitle className="text-xl font-semibold">
 													{createdKey
-														? 'Your new API key'
-														: 'Create API key'}
+														? t('newApiKey')
+														: t('createApiKey')}
 												</DialogTitle>
 												<DialogDescription className="text-kumo-subtle">
 													{createdKey
-														? 'Copy this key now. You will not be able to see it again.'
-														: 'Give your key a memorable name. You can revoke it anytime.'}
+														? t('copyKeyNow')
+														: t('nameKeyDescription')}
 												</DialogDescription>
 											</div>
 
@@ -395,7 +395,7 @@ export default function SettingsPage() {
 												<div className="grid gap-4">
 													<div className="grid gap-1.5">
 														<p className="text-sm font-medium text-kumo-default">
-															Key name
+															{t('keyName')}
 														</p>
 														<Input
 															value={newKeyName}
@@ -405,7 +405,7 @@ export default function SettingsPage() {
 																		.value,
 																)
 															}
-															placeholder="e.g. My production SDK"
+															placeholder={t('keyNamePlaceholder')}
 															autoFocus
 														/>
 													</div>
@@ -413,13 +413,9 @@ export default function SettingsPage() {
 													<div className="rounded-lg bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 p-3">
 														<p className="text-sm text-amber-800 dark:text-amber-200">
 															<strong>
-																Important:
+																{t('important')}
 															</strong>{' '}
-															Treat this like a
-															password. Anyone
-															with this key can
-															act as your Masidy
-															account.
+															{t('apiKeyWarning')}
 														</p>
 													</div>
 												</div>
@@ -427,7 +423,7 @@ export default function SettingsPage() {
 												<div className="grid gap-4">
 													<div className="grid gap-1.5">
 														<p className="text-sm font-medium text-kumo-default">
-															API key
+															{t('apiKey')}
 														</p>
 														<div className="relative">
 															<Input
@@ -449,8 +445,8 @@ export default function SettingsPage() {
 																	variant="ghost"
 																	aria-label={
 																		showCreatedKey
-																			? 'Hide API key'
-																			: 'Show API key'
+																			? t('hideApiKey')
+																			: t('showApiKey')
 																	}
 																	onClick={() =>
 																		setShowCreatedKey(
@@ -471,8 +467,8 @@ export default function SettingsPage() {
 																	variant="ghost"
 																	aria-label={
 																		copiedCreatedKey
-																			? 'Copied'
-																			: 'Copy API key'
+																			? t('copied')
+																			: t('copyApiKey')
 																	}
 																	onClick={() =>
 																		copyCreatedKey(
@@ -493,7 +489,7 @@ export default function SettingsPage() {
 
 													<div className="rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3 grid gap-1.5">
 														<p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-															SDK usage
+															{t('sdkUsage')}
 														</p>
 														<code className="text-xs text-slate-600 dark:text-slate-400 block font-mono text-[0.9em]">
 															MASIDY_API_KEY=
@@ -519,7 +515,7 @@ export default function SettingsPage() {
 														loading={creatingKey}
 														className="gap-2"
 													>
-														Create
+														{t('createApiKey')}
 													</Button>
 												) : (
 													<DialogClose
@@ -528,7 +524,7 @@ export default function SettingsPage() {
 																variant="secondary"
 																{...props}
 															>
-																Done
+																{t('done')}
 															</Button>
 														)}
 													/>
@@ -542,7 +538,7 @@ export default function SettingsPage() {
 									<div className="flex items-center gap-3">
 										<Settings className="size-4 animate-spin text-kumo-subtle" />
 										<span className="text-sm text-kumo-subtle">
-											Loading API keys...
+											{t('loadingApiKeys')}
 										</span>
 									</div>
 								) : apiKeys.length === 0 ? (
@@ -553,12 +549,10 @@ export default function SettingsPage() {
 											</span>
 											<div className="grid gap-1.5">
 												<p className="text-sm font-medium text-kumo-default">
-													No API keys yet
+													{t('noApiKeys')}
 												</p>
 												<p className="text-sm text-kumo-subtle">
-													Create an API key to use the
-													Masidy SDK from your own
-													apps.
+													{t('createApiKeyDescription')}
 												</p>
 											</div>
 										</div>
@@ -566,19 +560,19 @@ export default function SettingsPage() {
 								) : (
 									<>
 										<p className="mb-2 text-sm text-kumo-subtle">
-											Active keys for SDK usage
+											{t('activeSdkKeys')}
 										</p>
 										<LayerCard className="overflow-x-auto p-0">
 											<Table>
 												<Table.Header>
 													<Table.Row>
-														<Table.Head>Name</Table.Head>
-														<Table.Head>Preview</Table.Head>
-														<Table.Head>Created</Table.Head>
-														<Table.Head>Last used</Table.Head>
-														<Table.Head>Status</Table.Head>
+														<Table.Head>{t('name')}</Table.Head>
+														<Table.Head>{t('preview')}</Table.Head>
+														<Table.Head>{t('createdDate')}</Table.Head>
+														<Table.Head>{t('lastUsed')}</Table.Head>
+														<Table.Head>{t('status')}</Table.Head>
 														<Table.Head className="text-right">
-															Actions
+															{t('actions')}
 														</Table.Head>
 													</Table.Row>
 												</Table.Header>
@@ -595,14 +589,14 @@ export default function SettingsPage() {
 																{k.createdAt
 																	? new Date(
 																			k.createdAt,
-																		).toLocaleDateString()
+																		).toLocaleDateString(locale)
 																	: '—'}
 															</Table.Cell>
 															<Table.Cell className="text-kumo-subtle">
 																{k.lastUsed
 																	? new Date(
 																			k.lastUsed,
-																		).toLocaleDateString()
+																		).toLocaleDateString(locale)
 																	: '—'}
 															</Table.Cell>
 															<Table.Cell>
@@ -611,11 +605,11 @@ export default function SettingsPage() {
 																		variant="secondary"
 																		className="bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200"
 																	>
-																		Active
+																		{t('active')}
 																	</Badge>
 																) : (
 																	<Badge variant="secondary">
-																		Revoked
+																		{t('revoked')}
 																	</Badge>
 																)}
 															</Table.Cell>
@@ -637,7 +631,7 @@ export default function SettingsPage() {
 																	className="gap-2"
 																>
 																	<Trash2 className="size-4" />
-																	Revoke
+																	{t('revoke')}
 																</Button>
 															</Table.Cell>
 														</Table.Row>
@@ -655,12 +649,12 @@ export default function SettingsPage() {
 													setRevokeError(undefined);
 												}
 											}}
-											resourceType="API key"
+											resourceType={t('apiKey')}
 											resourceName={keyToRevoke.name}
 											onDelete={handleRevokeApiKey}
 											isDeleting={revokingKey}
 											errorMessage={revokeError}
-											deleteButtonText="Revoke API key"
+											deleteButtonText={t('revokeApiKey')}
 											className="sm:w-[32rem]"
 										/>
 									)}
@@ -679,21 +673,21 @@ export default function SettingsPage() {
 								<span className="h-lh flex items-center">
 									<Lock className="size-4" />
 								</span>
-								<span>Security</span>
+								<span>{t('security')}</span>
 							</div>
 						</LayerCard.Secondary>
 						<LayerCard.Primary>
 							<div className="grid gap-6">
 								{user?.provider === 'email' && (
 								<div className="grid gap-4">
-									<h4 className="text-sm font-medium text-kumo-default">Change password</h4>
+									<h4 className="text-sm font-medium text-kumo-default">{t('changePassword')}</h4>
 									<div className="grid gap-3">
-										<Input label="Current password" type="password" value={pwCurrent} onChange={e => setPwCurrent(e.target.value)} autoComplete="current-password" />
-										<Input label="New password" type="password" value={pwNew} onChange={e => setPwNew(e.target.value)} autoComplete="new-password" />
-										<Input label="Confirm new password" type="password" value={pwConfirm} onChange={e => setPwConfirm(e.target.value)} autoComplete="new-password" />
+										<Input label={t('currentPassword')} type="password" value={pwCurrent} onChange={e => setPwCurrent(e.target.value)} autoComplete="current-password" />
+										<Input label={t('newPassword')} type="password" value={pwNew} onChange={e => setPwNew(e.target.value)} autoComplete="new-password" />
+										<Input label={t('confirmNewPassword')} type="password" value={pwConfirm} onChange={e => setPwConfirm(e.target.value)} autoComplete="new-password" />
 										<div>
 											<Button variant="primary" size="sm" onClick={handleChangePassword} loading={pwLoading} disabled={!pwCurrent || !pwNew || !pwConfirm || pwLoading}>
-												Change password
+												{t('changePassword')}
 											</Button>
 										</div>
 									</div>
@@ -712,7 +706,7 @@ export default function SettingsPage() {
 										<div className="flex items-center gap-3">
 											<Settings className="size-4 animate-spin text-kumo-subtle" />
 											<span className="text-sm text-kumo-subtle">
-												Loading active sessions...
+												{t('loadingSessions')}
 											</span>
 										</div>
 									) : (
@@ -729,17 +723,19 @@ export default function SettingsPage() {
 														<div className="grid gap-1.5">
 															<p className="text-sm font-medium text-kumo-default">
 																{session.isCurrent
-																	? 'Current session'
-																	: 'Other session'}
+																	? t('currentSession')
+																	: t('otherSession')}
 															</p>
 															<p className="text-sm text-kumo-subtle">
 																{
-																	session.ipAddress
+																	session.ipAddress === 'Current location'
+																		? t('invalidCurrentLocation')
+																		: session.ipAddress
 																}{' '}
 																•{' '}
 																{new Date(
 																	session.lastActivity,
-																).toLocaleDateString()}
+																).toLocaleDateString(locale)}
 															</p>
 														</div>
 													</div>
@@ -756,7 +752,7 @@ export default function SettingsPage() {
 																	)
 																}
 															>
-																Revoke
+																{t('revoke')}
 															</Button>
 														)}
 													</div>
@@ -775,18 +771,17 @@ export default function SettingsPage() {
 								<span className="h-lh flex items-center">
 									<BiohazardIcon weight="duotone" className="size-4" />
 								</span>
-								Danger zone
+								{t('dangerZone')}
 							</div>
 						</LayerCard.Secondary>
 						<LayerCard.Primary>
 							<div className="flex items-center justify-between gap-4">
 								<div className="grid gap-1.5">
 									<p className="text-sm font-medium text-kumo-default">
-										Delete account
+										{t('deleteAccount')}
 									</p>
 									<p className="text-sm text-kumo-subtle">
-										Permanently delete your account and all
-										data
+										{t('deleteAccountDescription')}
 									</p>
 								</div>
 
@@ -802,20 +797,17 @@ export default function SettingsPage() {
 													weight="duotone"
 													className="size-4"
 												/>
-												Delete account
+												{t('deleteAccount')}
 											</Button>
 										)}
 									/>
 									<Dialog className="p-8">
 										<div className="mb-4 grid gap-1.5">
 											<DialogTitle className="text-xl font-semibold">
-												Delete account?
+												{t('deleteAccountConfirm')}
 											</DialogTitle>
 											<DialogDescription className="text-kumo-subtle">
-												This action cannot be undone.
-												This will permanently delete
-												your account and remove all your
-												data from our servers.
+												{t('deleteAccountWarning')}
 											</DialogDescription>
 										</div>
 										<div className="mt-8 flex justify-end gap-2">
@@ -825,7 +817,7 @@ export default function SettingsPage() {
 														variant="secondary"
 														{...props}
 													>
-														Cancel
+														{t('cancel')}
 													</Button>
 												)}
 											/>
@@ -839,7 +831,7 @@ export default function SettingsPage() {
 															void handleDeleteAccount();
 														}}
 													>
-														Delete account
+														{t('deleteAccount')}
 													</Button>
 												)}
 											/>

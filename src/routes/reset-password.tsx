@@ -3,8 +3,10 @@ import { useSearchParams, useNavigate } from 'react-router';
 import { Button, Input } from '@cloudflare/kumo';
 import { apiClient } from '@/lib/api-client';
 import { CheckCircle, AlertCircle, EyeIcon, EyeOff } from 'lucide-react';
+import { useLocalization } from '@/lib/use-localization';
 
 export default function ResetPasswordPage() {
+const { t } = useLocalization();
 const [searchParams] = useSearchParams();
 const navigate = useNavigate();
 const token = searchParams.get('token') ?? '';
@@ -23,18 +25,18 @@ if (!token) navigate('/', { replace: true });
 const handleSubmit = async (e: React.FormEvent) => {
 e.preventDefault();
 setError('');
-if (password.length < 8) { setError('Password must be at least 8 characters.'); return; }
-if (password !== confirm) { setError('Passwords do not match.'); return; }
+if (password.length < 8) { setError(t('passwordMinLength')); return; }
+if (password !== confirm) { setError(t('confirmNewPasswordError')); return; }
 setLoading(true);
 try {
 const res = await apiClient.resetPassword(token, password);
 if (res.success) {
 setDone(true);
 } else {
-setError(res.error?.message ?? 'Something went wrong. The link may have expired.');
+setError(res.error?.message ?? t('resetPasswordError'));
 }
 } catch {
-setError('Something went wrong. Please try again.');
+setError(t('tryAgainError'));
 } finally {
 setLoading(false);
 }
@@ -42,22 +44,22 @@ setLoading(false);
 
 return (
 <div className="min-h-screen bg-kumo-canvas flex items-center justify-center px-4">
-<title>Reset Password - Masidy</title>
+<title>{t('resetPasswordTitle')} - Masidy</title>
 <div className="w-full max-w-sm bg-kumo-base rounded-2xl ring-1 ring-kumo-line p-8">
 {done ? (
 <div className="text-center grid gap-4">
 <CheckCircle className="size-12 text-green-500 mx-auto" />
-<h1 className="text-xl font-semibold text-kumo-strong">Password updated!</h1>
-<p className="text-sm text-kumo-subtle">Your password has been reset. All other sessions have been signed out for security.</p>
+<h1 className="text-xl font-semibold text-kumo-strong">{t('passwordUpdated')}</h1>
+<p className="text-sm text-kumo-subtle">{t('passwordResetDescription')}</p>
 <Button variant="primary" className="w-full" onClick={() => navigate('/')}>
-Sign in
+{t('signIn')}
 </Button>
 </div>
 ) : (
 <>
 <div className="mb-6 text-center">
-<h1 className="text-xl font-semibold text-kumo-strong mb-1">Set a new password</h1>
-<p className="text-sm text-kumo-subtle">Choose a strong password for your Masidy account.</p>
+<h1 className="text-xl font-semibold text-kumo-strong mb-1">{t('setNewPassword')}</h1>
+<p className="text-sm text-kumo-subtle">{t('newPasswordDescription')}</p>
 </div>
 
 {error && (
@@ -70,7 +72,7 @@ Sign in
 <form onSubmit={handleSubmit} className="grid gap-4">
 <div className="relative">
 <Input
-label="New password"
+label={t('newPassword')}
 type={showPw ? 'text' : 'password'}
 value={password}
 onChange={e => setPassword(e.target.value)}
@@ -81,13 +83,13 @@ disabled={loading}
 type="button"
 onClick={() => setShowPw(v => !v)}
 className="absolute right-3 top-8 text-kumo-subtle hover:text-kumo-default"
-aria-label={showPw ? 'Hide password' : 'Show password'}
+aria-label={showPw ? t('hidePassword') : t('showPassword')}
 >
 {showPw ? <EyeOff className="size-4" /> : <EyeIcon className="size-4" />}
 </button>
 </div>
 <Input
-label="Confirm password"
+label={t('confirmPassword')}
 type="password"
 value={confirm}
 onChange={e => setConfirm(e.target.value)}
@@ -95,7 +97,7 @@ autoComplete="new-password"
 disabled={loading}
 />
 <Button variant="primary" type="submit" className="w-full" loading={loading}>
-Reset password
+{t('resetPassword')}
 </Button>
 </form>
 </>
