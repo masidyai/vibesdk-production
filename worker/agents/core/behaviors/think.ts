@@ -309,6 +309,7 @@ export class ThinkCodingBehavior
 
 		const config: ThinkAgentConfig = {
 			userId,
+			appId: this.getAgentId(),
 			model: {
 				baseURL,
 				apiKey: conf.apiKey,

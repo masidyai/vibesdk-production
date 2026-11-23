@@ -270,6 +270,24 @@ export class SpaceDO extends DurableObject<Env> {
     }
   }
 
+  async lstat(path: string): Promise<FileInfo | null> {
+    await this.ensureInit()
+    try {
+      const stat = await this.overlay.lstat(path)
+      return stat ? toFileInfo(path, stat) : null
+    } catch (error) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        return null
+      }
+      throw error
+    }
+  }
+
   async readFileBytes(path: string): Promise<Uint8Array | null> {
     await this.ensureInit()
     // Overlay FS hydrates from the base on demand and honours whiteouts; it

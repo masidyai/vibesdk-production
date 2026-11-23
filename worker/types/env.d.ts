@@ -9,6 +9,8 @@ declare namespace Cloudflare {
 		ENABLE_READ_REPLICAS?: string;
 		ENABLE_USER_ACCOUNT_DEPLOY?: string;
 		ENABLE_PLATFORM_AI_BINDING?: string;
+		ENABLE_DESIGN_LIBRARY?: string;
+		DESIGN_ASSETS_HOST?: string;
 		USE_CLOUDFLARE_IMAGES?: string;
 		USE_TUNNEL_FOR_PREVIEW?: string;
 

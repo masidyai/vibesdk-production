@@ -213,10 +213,19 @@ Feature settings are intentionally omitted from the committed wrangler `vars`. F
 | `ENABLE_CLOUDFLARE_LIMITS` | Enables AI Gateway connect | Off | Requires `CF_OAUTH_ENCRYPTION_KEY`; set to `"true"` to enable. |
 | `ENABLE_USER_ACCOUNT_DEPLOY` | Deploys Think apps to the user's Cloudflare account | Off | Set to `"true"` to enable. |
 | `ENABLE_PLATFORM_AI_BINDING` | Adds a native Workers AI binding to platform-account app deployments | Off | Set to `"true"` only if generated-app AI usage may bill the platform account. User-account deployments always use the user's binding. |
+| `ENABLE_DESIGN_LIBRARY` | Registers the published Design Library search/apply tools and cinematic-website skill | Off | Set to `"true"` to enable. Also configure `DESIGN_ASSETS_HOST` with the exact allowed media hostnames. |
 | `ALLOWED_EMAIL` | Restricts sign-in to one email address | Off | Set the allowed address; empty or unset disables the allowlist. |
 | `ALLOCATION_STRATEGY` | Selects the legacy sandbox allocation strategy | Default strategy | Managed in the dashboard rather than through production secrets. |
 | `USE_CLOUDFLARE_IMAGES` | Enables Cloudflare Images uploads | Off | Set a non-empty value to enable. |
 | `USE_TUNNEL_FOR_PREVIEW` | Uses a tunnel for local previews | Off | Dev-only; set in `.dev.vars`, not the production dashboard. |
+
+`DESIGN_ASSETS_HOST` is a comma-separated allowlist of exact hostnames (for example
+`assets.example.com,cdn.example.com`), without schemes or paths. Set it in the
+Cloudflare dashboard for deployed environments or in `.dev.vars` for local work.
+Do not add either setting to Wrangler `vars`. Design asset URLs must be public,
+HTTPS, unsigned, and content-addressed with their SHA-256 digest in the URL path.
+See [docs/design-library.md](./design-library.md) for the manifest and seeding
+workflow.
 
 Existing deployments retain previously configured dashboard values when this configuration is deployed. New deployments must explicitly set `ENABLE_READ_REPLICAS="true"` or `ENABLE_CLOUDFLARE_LIMITS="true"` in the dashboard to preserve the former committed defaults.
 

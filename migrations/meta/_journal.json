@@ -85,6 +85,13 @@
       "when": 1793745073394,
       "tag": "0011_bumpy_anthem",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795427615081,
+      "tag": "0012_talented_pestilence",
+      "breakpoints": true
     }
   ]
 }

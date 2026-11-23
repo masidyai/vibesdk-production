@@ -16,6 +16,7 @@ import APP_AI_BINDING from './skills/app-ai-binding/SKILL.md?raw';
 import FRONTEND_DESIGN from './skills/frontend-design/SKILL.md?raw';
 import FRONTEND_DESIGN_LANDING_PAGE from './skills/frontend-design-landing-page/SKILL.md?raw';
 import FRONTEND_DESIGN_SAAS from './skills/frontend-design-saas/SKILL.md?raw';
+import CINEMATIC_WEBSITE from './skills/cinematic-website/SKILL.md?raw';
 
 /** Raw `SKILL.md` contents keyed by their source directory name. */
 const RAW_SKILLS: Record<string, string> = {
@@ -24,11 +25,13 @@ const RAW_SKILLS: Record<string, string> = {
 	'frontend-design': FRONTEND_DESIGN,
 	'frontend-design-landing-page': FRONTEND_DESIGN_LANDING_PAGE,
 	'frontend-design-saas': FRONTEND_DESIGN_SAAS,
+	'cinematic-website': CINEMATIC_WEBSITE,
 };
 
-function buildEntries(): SkillManifestEntry[] {
+function buildEntries(includeDesignLibrary: boolean): SkillManifestEntry[] {
 	const entries: SkillManifestEntry[] = [];
 	for (const [dir, raw] of Object.entries(RAW_SKILLS)) {
+		if (dir === 'cinematic-website' && !includeDesignLibrary) continue;
 		const parsed = parseSkillMarkdown(raw);
 		if (!parsed) continue;
 		entries.push({
@@ -45,18 +48,14 @@ function buildEntries(): SkillManifestEntry[] {
 	return entries;
 }
 
-const entries = buildEntries();
-
-/** Content-derived fingerprint so Think re-reads the catalog if a skill changes. */
-const fingerprint = entries.map((e) => `${e.name}:${e.rawContent?.length ?? 0}`).join('|');
-
-const manifest: SkillManifest = {
-	id: 'vibesdk-think-skills',
-	fingerprint,
-	skills: entries,
-};
-
 /** In-memory skill source consumed by `ThinkAgent.getSkills()`. */
-export function createThinkSkillSource(): SkillSource {
+export function createThinkSkillSource(includeDesignLibrary = false): SkillSource {
+	const entries = buildEntries(includeDesignLibrary);
+	const fingerprint = entries.map((entry) => `${entry.name}:${entry.rawContent?.length ?? 0}`).join('|');
+	const manifest: SkillManifest = {
+		id: 'vibesdk-think-skills',
+		fingerprint,
+		skills: entries,
+	};
 	return fromManifest(manifest);
 }

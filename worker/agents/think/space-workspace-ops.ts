@@ -18,6 +18,7 @@ export interface SpaceWorkspaceStub extends DurableObjectStub {
 	readDir(dir: string, opts?: { limit?: number; offset?: number }): Promise<FileInfo[]>;
 	glob(pattern: string): Promise<string[]>;
 	stat(path: string): Promise<FileInfo | null>;
+	lstat(path: string): Promise<FileInfo | null>;
 	// Git + deploy RPC methods (used by the deploy tool and behavior).
 	gitCommit(
 		message: string,

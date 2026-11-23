@@ -1,5 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { sqliteTable, text, integer, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, index, uniqueIndex, primaryKey, foreignKey } from 'drizzle-orm/sqlite-core';
+import type { DesignAssetKind, DesignAssetStatus } from 'shared/design-library/manifest';
+
+export type DesignAssetFacet = 'tag' | 'industry' | 'style';
 
 // Schema enum arrays derived from config types  
 const REASONING_EFFORT_VALUES = ['low', 'medium', 'high'] as const;
@@ -759,3 +762,66 @@ export type NewUserUsage = typeof userUsage.$inferInsert;
 
 export type CustomDomain = typeof customDomains.$inferSelect;
 export type NewCustomDomain = typeof customDomains.$inferInsert;
+
+export const designAssets = sqliteTable('design_assets', {
+    id: text('id').primaryKey(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    kind: text('kind').$type<DesignAssetKind>().notNull(),
+    description: text('description').notNull(),
+    status: text('status').$type<DesignAssetStatus>().notNull(),
+    latestVersion: text('latest_version').notNull(),
+    tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+    previewUrl: text('preview_url'),
+    specFields: text('spec_fields', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+    createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+    slugIdx: uniqueIndex('design_assets_slug_idx').on(table.slug),
+    statusKindIdx: index('design_assets_status_kind_idx').on(table.status, table.kind),
+    nameIdx: index('design_assets_name_idx').on(table.name),
+}));
+
+export const designAssetVersions = sqliteTable('design_asset_versions', {
+    assetId: text('asset_id').notNull().references(() => designAssets.id, { onDelete: 'restrict' }),
+    version: text('version').notNull(),
+    manifestJson: text('manifest_json').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+    versionPk: primaryKey({ columns: [table.assetId, table.version] }),
+    versionIdx: index('design_asset_versions_version_idx').on(table.version),
+}));
+
+export const designAssetTags = sqliteTable('design_asset_tags', {
+    assetId: text('asset_id').notNull().references(() => designAssets.id, { onDelete: 'cascade' }),
+    facet: text('facet').$type<DesignAssetFacet>().notNull(),
+    value: text('value').notNull(),
+}, (table) => ({
+    tagPk: primaryKey({ columns: [table.assetId, table.facet, table.value] }),
+    facetValueIdx: index('design_asset_tags_facet_value_idx').on(table.facet, table.value),
+}));
+
+export const generationAssets = sqliteTable('generation_assets', {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    appId: text('app_id').notNull().references(() => apps.id, { onDelete: 'cascade' }),
+    assetId: text('asset_id').notNull().references(() => designAssets.id, { onDelete: 'restrict' }),
+    version: text('version').notNull(),
+    appliedAt: integer('applied_at', { mode: 'timestamp' }).default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+    appIdx: index('generation_assets_app_idx').on(table.appId, table.appliedAt),
+    assetVersionIdx: index('generation_assets_asset_version_idx').on(table.assetId, table.version),
+    versionFk: foreignKey({
+        columns: [table.assetId, table.version],
+        foreignColumns: [designAssetVersions.assetId, designAssetVersions.version],
+        name: 'generation_assets_version_fk',
+    }).onDelete('restrict'),
+}));
+
+export type DesignAsset = typeof designAssets.$inferSelect;
+export type NewDesignAsset = typeof designAssets.$inferInsert;
+export type DesignAssetVersion = typeof designAssetVersions.$inferSelect;
+export type NewDesignAssetVersion = typeof designAssetVersions.$inferInsert;
+export type DesignAssetTag = typeof designAssetTags.$inferSelect;
+export type NewDesignAssetTag = typeof designAssetTags.$inferInsert;
+export type GenerationAsset = typeof generationAssets.$inferSelect;
+export type NewGenerationAsset = typeof generationAssets.$inferInsert;

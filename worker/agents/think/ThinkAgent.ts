@@ -21,6 +21,9 @@ import { createDeploySpaceTool } from './deploy-tool';
 import { createCommitTool } from './commit-tool';
 import { createSetTitleTool } from './set-title-tool';
 import { selectThinkContextMessages } from './context-selector';
+import { createDesignLibraryTools } from './tools/design-library-tools';
+import { DesignLibraryService } from '../../services/design-library/DesignLibraryService';
+import { parseDesignAssetsHost } from 'shared/design-library/manifest';
 import { getUserConfigurableSettings } from '../../config';
 import { RateLimitService } from '../../services/rate-limit/rateLimits';
 import { hasCloudflareConfigured } from '../../services/rate-limit/usageChecker';
@@ -36,6 +39,8 @@ import { THINK_MODEL_CONFIG } from './model-config';
 export interface ThinkAgentConfig {
 	/** Owner — used for usage attribution / logging. */
 	userId: string;
+	/** App row id; currently identical to the canonical agent id. */
+	appId: string;
 	/**
 	 * Fully-resolved model coordinates. The behavior computes these from the
 	 * user's `ModelConfig` + AGENT_CONFIG via `getConfigurationForModel`, so
@@ -335,7 +340,7 @@ export class ThinkAgent extends Think<Env> {
 	override getSkills(): SkillSource[] {
 		// SKILL.md catalog. Think registers the skill-loading tool
 		// and injects the catalog into the system prompt automatically.
-		return [createThinkSkillSource()];
+		return [createThinkSkillSource(this.env.ENABLE_DESIGN_LIBRARY === 'true')];
 	}
 
 	override getTools(): ToolSet {
@@ -343,7 +348,7 @@ export class ThinkAgent extends Think<Env> {
 		const previewUrl = this.getConfig<ThinkAgentConfig>()?.previewUrl;
 		// Same names as Think's built-in workspace tools, so these SpaceDO-backed
 		// versions win the tool-merge. Bash is disabled via `workspaceBash`.
-		return {
+		const tools = {
 			read: createReadTool({ ops }),
 			write: createWriteTool({ ops }),
 			edit: createEditTool({ ops }),
@@ -364,7 +369,20 @@ export class ThinkAgent extends Think<Env> {
 				env: this.env,
 				defaultUrl: previewUrl,
 			}),
-		} as unknown as ToolSet;
+		};
+		if (this.env.ENABLE_DESIGN_LIBRARY === 'true') {
+			const service = new DesignLibraryService(this.env);
+			Object.assign(tools, createDesignLibraryTools({
+				allowedHosts: parseDesignAssetsHost(this.env.DESIGN_ASSETS_HOST),
+				appId: this.requireConfig().appId,
+				getStub: () => this.getSpaceStub(),
+				search: (options) => service.search(options),
+				getVersion: (id, version) => service.getVersion(id, version),
+				recordAppliedAsset: (appId, assetId, version) =>
+					service.recordAppliedAsset(appId, assetId, version),
+			}));
+		}
+		return tools as unknown as ToolSet;
 	}
 
 	/**
