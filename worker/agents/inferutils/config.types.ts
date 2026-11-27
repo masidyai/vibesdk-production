@@ -368,7 +368,7 @@ const MODELS_MASTER = {
             provider: 'workers-ai' as const,
             // $0.30/M input tokens at 4 credits/$1.
             creditCost: 1.2,
-            contextSize: 1_000_000,
+            contextSize: 1_048_576,
         },
     },
     WORKERS_AI_LLAMA_8B: {
@@ -411,7 +411,7 @@ const MODELS_MASTER = {
             provider: 'workers-ai' as const,
             // $0.30/M input tokens at 4 credits/$1.
             creditCost: 1.2,
-            contextSize: 1_000_000,
+            contextSize: 1_048_576,
         },
     },
 

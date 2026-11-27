@@ -20,7 +20,7 @@ describe('Workers AI replacement model configuration', () => {
 		expect(AIModels.WORKERS_AI_DEEPSEEK_FLASH).toBe('workers-ai/@cf/deepseek-ai/deepseek-v4.1-flash-1017');
 		expect(AI_MODEL_CONFIG[AIModels.WORKERS_AI_DEEPSEEK_R1]).toMatchObject({
 			creditCost: 1.2,
-			contextSize: 1_000_000,
+			contextSize: 1_048_576,
 		});
 		expect(AIModels.WORKERS_AI_LLAMA_8B).toBe('workers-ai/@cf/google/gemma-4-26b-a4b-it');
 		expect(AI_MODEL_CONFIG[AIModels.WORKERS_AI_LLAMA_8B]).toMatchObject({
