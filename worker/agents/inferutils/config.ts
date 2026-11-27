@@ -117,13 +117,11 @@ const PLATFORM_AGENT_CONFIG: AgentConfig = {
 };
 
 //======================================================================================
-// Default Gemini-only config (most likely used in your deployment)
+// Default generation config (unless provider overrides are configured)
 //======================================================================================
-/* These are the default out-of-the box gemini-only models used when PLATFORM_MODEL_PROVIDERS is not set */
-// Default config uses Cloudflare Workers AI models exclusively
-// These are FREE with Workers Paid plan — no external API keys needed
-// Default config: Gemini via Google AI Studio (free quota, proper OpenAI-compatible tool calls)
-// Default: Workers AI with tool calling support (FREE, no external keys)
+/* These are the default Workers AI models used when PLATFORM_MODEL_PROVIDERS is not set */
+// Default config uses Cloudflare Workers AI models exclusively.
+// Model costs and availability depend on the account plan, model, and AI Gateway billing.
 const DEFAULT_AGENT_CONFIG: AgentConfig = {
     ...COMMON_AGENT_CONFIGS,
     templateSelection: {
