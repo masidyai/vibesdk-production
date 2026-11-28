@@ -52,6 +52,7 @@ export interface BranchDeploymentBundle {
 		not_found_handling?: 'single-page-application' | '404-page' | 'none';
 	};
 	compatibilityDate: string;
+	compatibilityFlags?: string[];
 	fallbackFromError?: string;
 }
 

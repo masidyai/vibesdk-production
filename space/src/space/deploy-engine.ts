@@ -28,6 +28,7 @@ export interface BranchDeploymentBundle {
   assets: Record<string, string>
   assetConfig: AssetConfig | undefined
   compatibilityDate: string
+  compatibilityFlags?: string[]
   fallbackFromError?: string
 }
 
@@ -232,6 +233,7 @@ export async function buildBranchDeployment(
         assets: serializeAssets(result.assets),
         assetConfig: result.assetConfig,
         compatibilityDate: wranglerCfg.compatibilityDate ?? "2025-04-01",
+        compatibilityFlags: wranglerCfg.compatibilityFlags,
       }
     }
 
@@ -251,6 +253,7 @@ export async function buildBranchDeployment(
       assets: {},
       assetConfig,
       compatibilityDate: wranglerCfg.compatibilityDate ?? "2025-04-01",
+      compatibilityFlags: wranglerCfg.compatibilityFlags,
     }
   } catch (e) {
     throw new Error(`Build failed: ${e instanceof Error ? e.message : String(e)}`)

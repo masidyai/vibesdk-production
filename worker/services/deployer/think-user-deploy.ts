@@ -66,6 +66,7 @@ interface ThinkBundleArtifacts {
 	modules: Map<string, string>;
 	entry: string;
 	compatibilityDate: string;
+	compatibilityFlags: string[];
 	assets: Record<string, { hash: string; size: number }> | undefined;
 	assetContents: Map<string, Buffer>;
 	bindings: WorkerBinding[];
@@ -126,12 +127,17 @@ async function buildThinkBundleArtifacts(
 		? [{ tag: `vibe-app-${bundle.commitHash.slice(0, 12)}`, new_sqlite_classes: ['App'] }]
 		: undefined;
 	const entry = buildEntryModule(bundle.mainModule, Boolean(assets), hasApp);
+	const compatibilityFlags = Array.from(new Set([
+		...(bundle.compatibilityFlags ?? []),
+		'nodejs_compat',
+	]));
 
 	return {
 		scriptName,
 		modules,
 		entry,
 		compatibilityDate: bundle.compatibilityDate,
+		compatibilityFlags,
 		assets,
 		assetContents,
 		bindings,
@@ -157,7 +163,7 @@ async function deployArtifacts(
 			dispatchNamespace,
 			artifacts.assetsConfig,
 			artifacts.modules,
-			undefined,
+			artifacts.compatibilityFlags,
 			artifacts.migration,
 			OBSERVABILITY,
 		);
@@ -170,7 +176,7 @@ async function deployArtifacts(
 			undefined,
 			dispatchNamespace,
 			artifacts.modules,
-			undefined,
+			artifacts.compatibilityFlags,
 			artifacts.migration,
 			OBSERVABILITY,
 		);
