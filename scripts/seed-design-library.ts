@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import {
 	parseDesignAssetsHost,
 	validateDesignAssetManifest,
@@ -17,7 +17,13 @@ async function findManifestFiles(directory: string): Promise<string[]> {
 	const nested = await Promise.all(entries.map(async (entry) => {
 		const path = join(directory, entry.name);
 		if (entry.isDirectory()) return findManifestFiles(path);
-		if (entry.isFile() && entry.name.endsWith('.json')) return [path];
+		if (
+			entry.isFile() &&
+			entry.name.endsWith('.json') &&
+			!(entry.name === 'spec.json' && basename(directory) === 'design-library')
+		) {
+			return [path];
+		}
 		return [];
 	}));
 	return nested.flat().sort();

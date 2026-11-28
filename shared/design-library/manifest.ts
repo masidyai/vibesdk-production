@@ -22,6 +22,7 @@ export type DesignSpecSchema = {
 	required?: string[];
 	additionalProperties?: boolean;
 	enum?: Array<string | number | boolean | null>;
+	pattern?: string;
 	minimum?: number;
 	maximum?: number;
 	minLength?: number;
@@ -55,6 +56,7 @@ const SpecSchemaDefinitionSchema: z.ZodType<DesignSpecSchema> = z.lazy(() =>
 				.array(z.union([z.string(), z.number().finite(), z.boolean(), z.null()]))
 				.min(1)
 				.optional(),
+			pattern: z.string().min(1).max(128).optional(),
 			minimum: z.number().finite().optional(),
 			maximum: z.number().finite().optional(),
 			minLength: z.number().int().nonnegative().optional(),
@@ -243,7 +245,10 @@ function validateSpecSchemaDefinition(
 		schema.items !== undefined ||
 		schema.minItems !== undefined ||
 		schema.maxItems !== undefined;
-	const hasStringFields = schema.minLength !== undefined || schema.maxLength !== undefined;
+	const hasStringFields =
+		schema.minLength !== undefined ||
+		schema.maxLength !== undefined ||
+		schema.pattern !== undefined;
 	const hasNumberFields = schema.minimum !== undefined || schema.maximum !== undefined;
 
 	if (schema.type === 'object') {
@@ -300,6 +305,16 @@ function validateSpecSchemaDefinition(
 			schema.minLength > schema.maxLength
 		) {
 			issues.push(`${path}: minLength cannot exceed maxLength`);
+		}
+		if (schema.pattern !== undefined && schema.type !== 'string') {
+			issues.push(`${path}: pattern constraints are only valid for strings`);
+		}
+		if (schema.pattern !== undefined) {
+			try {
+				new RegExp(schema.pattern);
+			} catch {
+				issues.push(`${path}: pattern must be a valid regular expression`);
+			}
 		}
 		if (
 			schema.minimum !== undefined &&
@@ -412,6 +427,9 @@ function validateSpecValue(
 		}
 		if (schema.maxLength !== undefined && value.length > schema.maxLength) {
 			errors.push(`${path}: string is longer than maxLength`);
+		}
+		if (schema.pattern !== undefined && !new RegExp(schema.pattern).test(value)) {
+			errors.push(`${path}: string does not match pattern`);
 		}
 		return;
 	}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	DESIGN_ASSET_SPEC_PATH,
 	validateDesignAssetManifest,
 	type DesignAssetManifest,
 } from 'shared/design-library/manifest';
@@ -33,16 +34,46 @@ function template(): DesignAssetManifest {
 	}, []);
 }
 
+function templateWithSequenceIndex(): DesignAssetManifest {
+	const digest = 'a'.repeat(64);
+	return validateDesignAssetManifest({
+		...template(),
+		specSchema: {
+			type: 'object',
+			properties: {
+				headline: { type: 'string', minLength: 1 },
+				media: {
+					type: 'object',
+					properties: {
+						indexUrl: { type: 'string', minLength: 1 },
+						indexSha256: { type: 'string', minLength: 64, maxLength: 64 },
+					},
+					required: ['indexUrl', 'indexSha256'],
+				},
+			},
+			required: ['headline'],
+		},
+		media: [{
+			id: 'sequence-index',
+			url: `https://assets.example.com/${digest}/sequence-index.json`,
+			sha256: digest,
+			bytes: 512,
+			contentType: 'application/json',
+		}],
+	}, ['assets.example.com']);
+}
+
 function dependencies(options?: {
 	manifest?: DesignAssetManifest;
 	existingPaths?: string[];
 	symlinkPaths?: string[];
+	allowedHosts?: string[];
 }) {
 	const written: Array<{ path: string; content: string }> = [];
 	const applied: Array<{ appId: string; assetId: string; version: string }> = [];
 	const existingPaths = new Set(options?.existingPaths ?? []);
 	const deps: DesignLibraryToolDependencies = {
-		allowedHosts: [],
+		allowedHosts: options?.allowedHosts ?? [],
 		appId: 'app-123',
 		getStub: () => ({
 			lstat: async (path) => options?.symlinkPaths?.includes(path) ? { type: 'symlink' } : null,
@@ -118,6 +149,44 @@ describe('applyDesignTemplate', () => {
 		expect(state.applied).toEqual([]);
 	});
 
+	it('accepts only the manifest sequence-index URL and digest in spec.media', async () => {
+		const manifest = templateWithSequenceIndex();
+		const state = dependencies({
+			manifest,
+			allowedHosts: ['assets.example.com'],
+		});
+		const index = manifest.media[0]!;
+		const result = JSON.parse(await applyDesignTemplate({
+			id: manifest.id,
+			spec: {
+				headline: 'A new story',
+				media: { indexUrl: index.url, indexSha256: index.sha256 },
+			},
+		}, state.deps)) as { ok: boolean };
+		expect(result.ok).toBe(true);
+
+		const invalidState = dependencies({
+			manifest,
+			allowedHosts: ['assets.example.com'],
+		});
+		const invalidResult = JSON.parse(await applyDesignTemplate({
+			id: manifest.id,
+			spec: {
+				headline: 'A new story',
+				media: {
+					indexUrl: 'https://attacker.example.com/arbitrary.json',
+					indexSha256: index.sha256,
+				},
+			},
+		}, invalidState.deps)) as { ok: boolean; code: string };
+		expect(invalidResult).toMatchObject({
+			ok: false,
+			code: 'invalid_media_reference',
+		});
+		expect(invalidState.written).toEqual([]);
+		expect(invalidState.applied).toEqual([]);
+	});
+
 	it('writes only template source and spec text and records the applied version', async () => {
 		const state = dependencies();
 		const result = JSON.parse(await applyDesignTemplate({
@@ -142,4 +211,5 @@ describe('applyDesignTemplate', () => {
 			version: '1.0.0',
 		}]);
 	});
+
 });

@@ -193,6 +193,29 @@ describe('DesignAssetManifestSchema', () => {
 		expect(() => validateDesignAssetManifest(input, ['assets.example.com'])).toThrow();
 	});
 
+	it('accepts 481 content-addressed frames plus an index without a media-count cap', () => {
+		const input = mutateManifest((manifest) => {
+			manifest.media = [
+				...Array.from({ length: 481 }, (_, index) => ({
+					id: `frame-${index}`,
+					url: `https://assets.example.com/${digest}/frame-${index}.webp`,
+					sha256: digest,
+					bytes: 2048,
+					contentType: 'image/webp',
+				})),
+				{
+					id: 'sequence-index',
+					url: `https://assets.example.com/${digest}/sequence-index.json`,
+					sha256: digest,
+					bytes: 4096,
+					contentType: 'application/json',
+				},
+			];
+		});
+		expect(validateDesignAssetManifest(input, ['assets.example.com']).media)
+			.toHaveLength(482);
+	});
+
 	it('requires the license metadata and exact QA viewport set', () => {
 		const missingLicense = mutateManifest((manifest) => {
 			delete manifest.license;
@@ -250,5 +273,32 @@ describe('validateDesignSpec', () => {
 			};
 		});
 		expect(() => DesignAssetManifestSchema.parse(input)).toThrow();
+	});
+
+	it('validates string patterns and rejects patterns on non-string schemas', () => {
+		expect(validateDesignSpec({
+			type: 'string',
+			pattern: '^#[0-9A-Fa-f]{6}$',
+		}, '#A4C8E1').valid).toBe(true);
+		expect(validateDesignSpec({
+			type: 'string',
+			pattern: '^#[0-9A-Fa-f]{6}$',
+		}, 'A4C8E1').valid).toBe(false);
+
+		const invalidPattern = mutateManifest((manifest) => {
+			manifest.specSchema = {
+				type: 'object',
+				properties: { color: { type: 'string', pattern: '[' } },
+			};
+		});
+		expect(DesignAssetManifestSchema.safeParse(invalidPattern).success).toBe(false);
+
+		const numberPattern = mutateManifest((manifest) => {
+			manifest.specSchema = {
+				type: 'object',
+				properties: { count: { type: 'number', pattern: '^[0-9]+$' } },
+			};
+		});
+		expect(DesignAssetManifestSchema.safeParse(numberPattern).success).toBe(false);
 	});
 });

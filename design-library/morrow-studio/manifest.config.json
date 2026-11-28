@@ -1,0 +1,64 @@
+{
+	"id": "morrow-atelier",
+	"slug": "morrow-atelier",
+	"name": "Morrow Atelier — Architecture for everyday life",
+	"kind": "template",
+	"version": "1.0.0",
+	"description": "A restrained editorial architecture studio site with an original procedural Three.js scene, reduced-motion support, smooth scrolling, and responsive project storytelling.",
+	"tags": ["architecture", "studio", "editorial", "three-dimensional"],
+	"industry": ["architecture", "interior-design"],
+	"style": ["editorial", "warm-minimal", "architectural"],
+	"engineVersion": "1.0.0",
+	"sourceFiles": [],
+	"specSchema": {
+		"type": "object",
+		"properties": {
+			"brand": { "type": "string", "minLength": 2, "maxLength": 32 },
+			"contactEmail": {
+				"type": "string",
+				"minLength": 6,
+				"pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+				"maxLength": 120
+			},
+			"headline": {
+				"type": "array",
+				"items": { "type": "string", "minLength": 1, "maxLength": 36 },
+				"minItems": 2,
+				"maxItems": 2
+			},
+			"intro": { "type": "string", "minLength": 20, "maxLength": 220 },
+			"primaryCta": { "type": "string", "minLength": 2, "maxLength": 32 },
+			"secondaryCta": { "type": "string", "minLength": 2, "maxLength": 36 },
+			"location": { "type": "string", "minLength": 2, "maxLength": 60 },
+			"projects": {
+				"type": "array",
+				"minItems": 3,
+				"maxItems": 3,
+				"items": {
+					"type": "object",
+					"properties": {
+						"name": { "type": "string", "minLength": 2, "maxLength": 42 },
+						"location": { "type": "string", "minLength": 2, "maxLength": 60 },
+						"year": { "type": "string", "pattern": "^20[0-9]{2}$" },
+						"summary": { "type": "string", "minLength": 20, "maxLength": 120 }
+					},
+					"required": ["name", "location", "year", "summary"],
+					"additionalProperties": false
+				}
+			}
+		},
+		"required": ["brand", "contactEmail", "headline", "intro", "primaryCta", "secondaryCta", "location", "projects"],
+		"additionalProperties": false
+	},
+	"media": [],
+	"license": {
+		"type": "Original",
+		"commercialUse": true,
+		"provenance": "Original page design, copy, and procedural Three.js architecture scene authored for this project; no third-party imagery or template code."
+	},
+	"checks": {
+		"viewports": [390, 768, 1280, 1920],
+		"scrollPoints": [0, 25, 50, 75, 100]
+	},
+	"status": "draft"
+}

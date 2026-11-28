@@ -34,6 +34,10 @@ export interface ApplyDesignTemplateInput {
 	overwrite?: boolean;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 const SearchInputSchema = z.object({
 	query: z.string().trim().max(120).optional(),
 	kind: z.enum(DESIGN_ASSET_KINDS).optional(),
@@ -74,6 +78,24 @@ export async function applyDesignTemplate(
 			code: 'invalid_spec',
 			errors: specResult.errors,
 		});
+	}
+
+	if (input.spec.media !== undefined) {
+		const sequenceIndex = manifest.media.find((media) => media.id === 'sequence-index');
+		const mediaReference = input.spec.media;
+		if (
+			!sequenceIndex ||
+			sequenceIndex.contentType !== 'application/json' ||
+			!isRecord(mediaReference) ||
+			mediaReference.indexUrl !== sequenceIndex.url ||
+			mediaReference.indexSha256 !== sequenceIndex.sha256
+		) {
+			return JSON.stringify({
+				ok: false,
+				code: 'invalid_media_reference',
+				message: 'spec.media must exactly reference the content-addressed sequence-index entry in this manifest.',
+			});
+		}
 	}
 
 	const files = [
@@ -151,6 +173,7 @@ export function createDesignLibraryTools(
 				'Apply a published template by manifest id and optional version.',
 				'Only manifest source files under src/ and src/design-library/spec.json are written.',
 				'Media remains at its public immutable URLs and is never copied into the workspace.',
+				'If spec.media is supplied, its URL and digest must match the manifest sequence-index entry.',
 				'If existing files would be replaced, first call again with overwrite=true only after deciding to replace them.',
 			].join(' '),
 			inputSchema: ApplyInputSchema,

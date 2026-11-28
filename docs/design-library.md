@@ -71,7 +71,8 @@ Validation rules:
   path, so source writes cannot follow links outside the project.
 - `specSchema` is a strict JSON-schema-like subset. It supports object,
   array, string, number, integer, and boolean types; properties, required
-  fields, enums, numeric/string/array bounds, and `additionalProperties`.
+  fields, enums, numeric/string/array bounds, string patterns, and
+  `additionalProperties`.
   The root must be an object; unknown schema keywords are rejected.
 - `media` contains metadata and URLs only, never file bytes. URLs must use
   HTTPS, an exact hostname in `DESIGN_ASSETS_HOST`, have no credentials/query/
@@ -84,6 +85,85 @@ Validation rules:
 - The seed script ignores valid `draft` manifests and inserts only `published`
   versions. A duplicate `(id, version)` is rejected by the immutable version
   key; do not edit an already-published version.
+
+## Cinematic frame sequences
+
+The manifest validator has no `media` entry-count cap, so a sequence can list
+all 481 frame objects individually. Every frame and the generated index must
+use a public HTTPS URL whose path contains its lowercase SHA-256; each hostname
+must be in `DESIGN_ASSETS_HOST`. The uploader emits a normal manifest media
+entry for every frame plus one for `sequence-index.json`; it does not change
+the manifest schema or upload any files.
+
+The script accepts a flat folder of `.avif`, `.jpeg`, `.jpg`, `.png`, or
+`.webp` files. It writes the JSON index only when not in dry-run mode and an
+`--output` path is provided. It always prints the object keys and manifest
+media block for the operator to upload with their own tooling:
+
+```powershell
+$env:DESIGN_ASSETS_HOST = "assets.example.com"
+bun run scripts/upload-design-media.ts .\frames `
+  --base-url https://assets.example.com/cinematic `
+  --output .\sequence-index.json `
+  --dry-run
+```
+
+Remove `--dry-run` to write the index JSON to the specified output path. The
+script still never uploads files and contains no credentials.
+
+Add the generated `sequence-index` URL and SHA-256 to a template spec as:
+
+```json
+{
+  "media": {
+    "indexUrl": "https://assets.example.com/cinematic/<index-sha256>/sequence-index.json",
+    "indexSha256": "<index-sha256>"
+  }
+}
+```
+
+The reusable sequence modules are
+[sequence-index.ts](../design-library/sequence-index.ts),
+[cinematic-sequence-engine.ts](../design-library/cinematic-sequence-engine.ts),
+[remap.ts](../design-library/remap.ts), and
+[scroll-loop.ts](../design-library/scroll-loop.ts). A template can compose
+these modules in its own stage component and include the needed source files
+under `src/design-library/` in its manifest. The engine fetches and verifies
+only the index; frame images load with ordinary image requests and are drawn
+to a display-only canvas (which is not read back or exported). The scroll loop
+keeps at most eight decoded images cached. When `spec.media` is absent, the
+engine renders an original procedural fallback instead.
+`apply_design_template` accepts `spec.media` only when its index URL and
+digest match the manifest's `sequence-index` entry. Public asset hosting must
+allow cross-origin fetches for the index; image responses do not need CORS
+headers when the page only displays/draws them and does not read canvas pixels.
+
+The library source has a permanent typecheck:
+
+```powershell
+bun run typecheck:design-library
+```
+
+## Original flagship: Morrow Atelier
+
+The first new template is an original architecture-studio site, not a clone of
+Scrolltide or its showcased work. Its page uses React, Framer Motion, Three.js,
+and Lenis through exact-version ESM imports; the Three.js scene is procedural
+and contains no third-party imagery. Vite serves the local authoring preview,
+while deployed projects still use the existing Worker Bundler pipeline.
+
+The manifest is generated and validated from the template source:
+
+```powershell
+bun run scripts/build-design-manifest.ts
+bun run typecheck:design-library
+bun run vite --config design-library/morrow-studio/vite.config.ts --host 0.0.0.0 --port 5187 --strictPort
+```
+
+It remains a `draft` until visual QA is complete. Do not seed it as published
+or present its ESM CDN dependencies as Worker-Bundler-tested: the local
+Worker-Bundler dependency probe is blocked by its current esbuild-wasm
+initialization failure.
 
 ## Seeding and migrations
 

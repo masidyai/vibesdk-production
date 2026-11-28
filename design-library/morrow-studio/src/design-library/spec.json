@@ -1,0 +1,29 @@
+{
+	"brand": "Morrow Atelier",
+	"contactEmail": "studio@example.com",
+	"headline": ["A quieter", "kind of home."],
+	"intro": "Architecture shaped by place, made for everyday life, and designed to feel at ease for generations.",
+	"primaryCta": "Explore our work",
+	"secondaryCta": "Begin a conversation",
+	"location": "Copenhagen · Denmark",
+	"projects": [
+		{
+			"name": "Stillwater House",
+			"location": "North Zealand, Denmark",
+			"year": "2026",
+			"summary": "A sheltered home arranged around the changing light of the coast."
+		},
+		{
+			"name": "The Long Table",
+			"location": "Aarhus, Denmark",
+			"year": "2025",
+			"summary": "A former workshop reimagined as a generous place to gather."
+		},
+		{
+			"name": "Field Notes",
+			"location": "Skagen, Denmark",
+			"year": "2024",
+			"summary": "A compact retreat set low into the landscape of the dunes."
+		}
+	]
+}
