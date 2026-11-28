@@ -1619,7 +1619,7 @@ class CloudflareDeploymentManager {
 		console.log('🚀 Deploying to Cloudflare Workers...');
 
 		try {
-			execSync(`wrangler deploy${this.getWranglerConfigArg()}`, {
+			execSync(`npx wrangler deploy${this.getWranglerConfigArg()}`, {
 				stdio: 'inherit',
 				cwd: PROJECT_ROOT,
 			});
@@ -1782,7 +1782,6 @@ class CloudflareDeploymentManager {
 			'CUSTOM_PREVIEW_DOMAIN',
 			'SANDBOX_INSTANCE_TYPE',
 			'DISPATCH_NAMESPACE',
-			'ENVIRONMENT',
 			'PLATFORM_MODEL_PROVIDERS',
 			'STRIPE_SECRET_KEY',
 			'STRIPE_WEBHOOK_SECRET',
@@ -1892,7 +1891,7 @@ class CloudflareDeploymentManager {
 				return;
 			}
 
-			execSync(`wrangler secret bulk .prod.vars${this.getWranglerConfigArg()}`, {
+			execSync(`npx wrangler secret bulk .prod.vars${this.getWranglerConfigArg()}`, {
 				stdio: 'inherit',
 				cwd: PROJECT_ROOT,
 			});
