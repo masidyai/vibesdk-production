@@ -181,7 +181,7 @@ export function AppSidebar() {
 	const isCollapsed = state === 'collapsed';
 	const usageLimits = useUsageLimitsBadgeState();
 	const { data: limitsData } = useLimitsContext();
-	const buildUsage = limitsData?.buildUsage;
+	const wallet = limitsData?.wallet;
 	// Show only when action is needed: not connected, or token without gateway.
 	// Hide when configured even if cloudflareCredits is still null.
 	const showCloudflareCta =
@@ -631,14 +631,17 @@ export function AppSidebar() {
 							) : null}
 						</OrangeButton>
 					)}
-					{buildUsage && !isCollapsed && (
+					{wallet && !isCollapsed && (
 						<div className="flex items-center justify-between text-xs text-kumo-subtle px-1">
-							<span>{t('buildsThisMonth')}</span>
-							<span className="font-mono font-medium text-kumo-default">
-								{buildUsage.buildsLimit >= 999999
-									? `${buildUsage.buildsUsed}`
-									: `${buildUsage.buildsUsed} / ${buildUsage.buildsLimit}`}
-							</span>
+							<span>{t('walletBalance')}</span>
+							<button
+								type="button"
+								className="font-mono font-medium text-kumo-default hover:text-brand"
+								onClick={() => navigate('/pricing')}
+								aria-label={`${t('walletManage')}: $${wallet.balanceUsd.toFixed(2)}`}
+							>
+								${wallet.balanceUsd.toFixed(2)}
+							</button>
 						</div>
 					)}
 					<div

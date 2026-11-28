@@ -8,7 +8,7 @@ import { RouteContext } from '../../types/route-context';
 import { checkUsageAndBalance, isCloudflareGatewayLimitsEnabled } from '../../../services/rate-limit';
 import { CloudflareAccountService } from '../../../services/cloudflare/CloudflareAccountService';
 import { UserService } from '../../../database/services/UserService';
-import { UsageService } from '../../../database/services/UsageService';
+import { WalletService } from '../../../database/services/WalletService';
 import { createLogger } from '../../../logger';
 
 export class LimitsController extends BaseController {
@@ -30,15 +30,16 @@ export class LimitsController extends BaseController {
 		}
 
 		try {
+			const appId = new URL(request.url).searchParams.get('appId');
 			// Token is read from the HttpOnly cookie inside checkUsageAndBalance.
 			const accountService = new CloudflareAccountService(env);
 			const userService = new UserService(env);
-			const usageService = new UsageService(env);
-			const [usageResult, selectedGateway, aiGatewayPref, buildUsage] = await Promise.all([
+			const walletService = new WalletService(env);
+			const [usageResult, selectedGateway, aiGatewayPref, wallet] = await Promise.all([
 				checkUsageAndBalance(env, user.id, request),
 				accountService.getSelectedGatewayWithAccount(user.id),
 				userService.getAiGatewayPreference(user.id),
-				usageService.getUserUsageSummary(user.id),
+				walletService.getSummary(user.id, appId),
 			]);
 			// A gateway is "configured" for usage purposes only when one is connected
 			// AND the user has the AI Gateway toggle enabled; otherwise platform limits
@@ -100,13 +101,21 @@ export class LimitsController extends BaseController {
 						accountName: selectedGateway.account.accountName,
 					} : {}),
 				} : null,
-				buildUsage: {
-					buildsUsed: buildUsage.buildsUsed,
-					buildsLimit: buildUsage.buildsLimit,
-					plan: buildUsage.plan,
-					periodStart: buildUsage.periodStart.toISOString(),
-					periodEnd: buildUsage.periodEnd.toISOString(),
-					withinLimits: buildUsage.withinLimits,
+				wallet: {
+					balanceUsd: wallet.balanceMicroUsd / 1_000_000,
+					spentThisMonthUsd: wallet.spentThisMonthMicroUsd / 1_000_000,
+					...(wallet.projectSpentMicroUsd !== undefined
+						? { projectSpentUsd: wallet.projectSpentMicroUsd / 1_000_000 }
+						: {}),
+					...(wallet.projectBuildTurns !== undefined
+						? {
+							projectBuildTurns: wallet.projectBuildTurns.map((turn) => ({
+								turnId: turn.turnId,
+								spentUsd: turn.spentMicroUsd / 1_000_000,
+								createdAt: turn.createdAt,
+							})),
+						}
+						: {}),
 				},
 			});
 			if (usageResult.refreshedCookie) {

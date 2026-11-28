@@ -38,7 +38,7 @@ type ConversationStateMessage = {
 
 type RateLimitErrorMessage = {
 	type: 'rate_limit_error';
-    error: RateLimitExceededError;
+    error: RateLimitExceededError & { code?: string };
 };
 
 type GenerationStartedMessage = {
@@ -438,6 +438,7 @@ export type ModelConfigsInfo = ModelConfigsInfoMessage['configs'];
 type UsageUpdatedMessage = {
 	type: 'usage_updated';
 	message: string;
+	buildCompleted?: boolean;
 };
 
 type TerminalCommandMessage = {

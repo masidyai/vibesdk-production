@@ -1,195 +1,102 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Button, cn } from '@cloudflare/kumo';
 import { useNavigate } from 'react-router';
 import { apiClient } from '@/lib/api-client';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/auth-context';
-import { Check, Zap } from 'lucide-react';
+import { Wallet } from 'lucide-react';
 import { MarketingFooter } from '@/components/marketing-footer';
 import { useLocalization } from '@/lib/use-localization';
+import { WALLET_TOP_UP_AMOUNTS_CENTS } from '@/api-types';
 
-const PLANS = [
-    {
-        id: 'free' as const,
-        price: 0,
-        nameKey: 'planFree',
-        taglineKey: 'planFreeTagline',
-        creditsKey: 'planFreeCredits',
-        features: [
-            'featureFreeCredits',
-            'featureSubdomain',
-            'featureCustomDomainOne',
-            'featureGithub',
-            'featurePrivateApps',
-            'featureCommunitySupport',
-        ],
-    },
-    {
-        id: 'pro' as const,
-        price: 19,
-        nameKey: 'planPro',
-        taglineKey: 'planProTagline',
-        creditsKey: 'planProCredits',
-        highlighted: true,
-        features: [
-            'featureProCredits',
-            'featureCustomDomainsThree',
-            'featureGithub',
-            'featurePrivateApps',
-            'featurePriorityAi',
-            'featureEmailSupport',
-        ],
-    },
-    {
-        id: 'team' as const,
-        price: 49,
-        nameKey: 'planTeam',
-        taglineKey: 'planTeamTagline',
-        creditsKey: 'planTeamCredits',
-        features: [
-            'featureTeamCredits',
-            'featureCustomDomainsTen',
-            'featureGithub',
-            'featurePrivateApps',
-            'featureTeamWorkspaces',
-            'featurePrioritySupport',
-        ],
-    },
-    {
-        id: 'enterprise' as const,
-        price: 199,
-        nameKey: 'planEnterprise',
-        taglineKey: 'planEnterpriseTagline',
-        creditsKey: 'planEnterpriseCredits',
-        features: [
-            'featureEnterpriseCredits',
-            'featureUnlimitedDomains',
-            'featureGithub',
-            'featurePrivateApps',
-            'featureTeamWorkspaces',
-            'featureDedicatedSupport',
-        ],
-    },
-] as const;
-
-type PaidPlanId = 'pro' | 'team' | 'enterprise';
 export default function PricingPage() {
-    const { user } = useAuth();
-    const navigate = useNavigate();
-    const [loading, setLoading] = useState<string | null>(null);
-    const { t } = useLocalization();
+	const { user } = useAuth();
+	const navigate = useNavigate();
+	const [loadingAmount, setLoadingAmount] = useState<number | null>(null);
+	const { t, locale } = useLocalization();
 
-    const handleSelect = async (planId: typeof PLANS[number]['id']) => {
-        if (planId === 'free') { navigate('/'); return; }
-        if (!user) { navigate('/?signin=1'); return; }
-        setLoading(planId);
-        try {
-            const res = await apiClient.createCheckoutSession(planId as PaidPlanId);
-            if (res.success && res.data?.url) {
-                window.location.href = res.data.url;
-            } else {
-                toast.error(res.error?.message ?? t('checkoutFailed'));
-            }
-        } catch {
-            toast.error(t('tryAgain'));
-        } finally {
-            setLoading(null);
-        }
-    };
+	const handleTopUp = async (amountCents: number) => {
+		if (!user) {
+			navigate('/?signin=1');
+			return;
+		}
 
-    return (
-        <div className="min-h-screen bg-kumo-canvas">
-            <title>{t('footerPricing')} - Masidy</title>
-            <main className="container mx-auto max-w-6xl px-4 py-8 sm:py-16 pb-16 sm:pb-24">
-                <div className="text-center mb-6">
-                    <h1 className="text-2xl sm:text-4xl font-bold font-funky-mono text-kumo-strong mb-3">
-                        {t('pricingTitle')}
-                    </h1>
-                    <p className="text-base text-kumo-subtle max-w-xl mx-auto">
-                        {t('pricingDescription')}
-                    </p>
-                </div>
+		setLoadingAmount(amountCents);
+		try {
+			const response = await apiClient.createCheckoutSession(amountCents);
+			if (response.success && response.data?.url) {
+				window.location.href = response.data.url;
+				return;
+			}
+			toast.error(response.error?.message ?? t('checkoutFailed'));
+		} catch {
+			toast.error(t('tryAgain'));
+		} finally {
+			setLoadingAmount(null);
+		}
+	};
 
-                <div className="flex justify-center mb-10">
-                    <div className="flex items-center gap-2 bg-brand/10 border border-brand/20 rounded-full px-4 py-1.5">
-                        <Zap className="size-3.5 text-brand" />
-                        <span className="text-sm font-medium">{t('creditDefinition')}</span>
-                    </div>
-                </div>
+	const formatUsd = (amountCents: number) =>
+		new Intl.NumberFormat(locale, {
+			style: 'currency',
+			currency: 'USD',
+			maximumFractionDigits: 0,
+		}).format(amountCents / 100);
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                    {PLANS.map((plan) => (
-                        <div
-                            key={plan.id}
-                            className={cn(
-                                'relative rounded-2xl p-6 flex flex-col gap-5 ring-1',
-                                'highlighted' in plan && plan.highlighted
-                                    ? 'ring-brand bg-kumo-elevated shadow-xl shadow-brand/10'
-                                    : 'ring-kumo-line bg-kumo-base'
-                            )}
-                        >
-                            {'highlighted' in plan && plan.highlighted && (
-                                <div className="absolute -top-3.5 inset-x-0 flex justify-center">
-                                    <span className="bg-brand text-black text-xs font-bold px-3 py-1 rounded-full">{t('mostPopular')}</span>
-                                </div>
-                            )}
+	return (
+		<div className="min-h-screen bg-kumo-canvas">
+			<title>{t('footerPricing')} - Masidy</title>
+			<main className="container mx-auto max-w-5xl px-4 py-10 sm:py-16">
+				<div className="mx-auto mb-10 max-w-2xl text-center">
+					<div className="mb-4 flex justify-center">
+						<div className="rounded-full bg-brand/10 p-3 text-brand">
+							<Wallet className="size-6" aria-hidden="true" />
+						</div>
+					</div>
+					<h1 className="mb-3 text-3xl font-bold text-kumo-strong sm:text-4xl">
+						{t('walletTopUpTitle')}
+					</h1>
+					<p className="text-base leading-relaxed text-kumo-subtle">
+						{t('walletTopUpDescription')}
+					</p>
+				</div>
 
-                            <div>
-                                <p className="text-xs font-semibold text-kumo-subtle uppercase tracking-wider mb-1.5">{t(plan.nameKey)}</p>
-                                <div className="flex items-end gap-1 mb-0.5">
-                                    <span className="text-3xl font-bold text-kumo-strong">
-                                        {plan.price === 0 ? t('planFree') : `$${plan.price}`}
-                                    </span>
-                                    {plan.price > 0 && <span className="text-kumo-subtle text-sm mb-1">{t('perMonth')}</span>}
-                                </div>
-                                <p className="text-xs text-kumo-subtle">{t(plan.taglineKey)}</p>
-                            </div>
+				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+					{WALLET_TOP_UP_AMOUNTS_CENTS.map((amountCents, index) => {
+						const amount = formatUsd(amountCents);
+						return (
+							<div
+								key={amountCents}
+								className={cn(
+									'flex flex-col gap-5 rounded-2xl bg-kumo-base p-6 ring-1 ring-kumo-line',
+									index === 2 && 'ring-brand shadow-lg shadow-brand/10',
+								)}
+							>
+								<div>
+									<p className="text-sm font-medium text-kumo-subtle">{t('walletTopUpOnce')}</p>
+									<p className="mt-2 text-4xl font-bold tabular-nums text-kumo-strong">{amount}</p>
+								</div>
+								<p className="flex-1 text-sm leading-relaxed text-kumo-subtle">
+									{t('walletTopUpUse')}
+								</p>
+								<Button
+									variant={index === 2 ? 'primary' : 'secondary'}
+									className="w-full"
+									onClick={() => handleTopUp(amountCents)}
+									loading={loadingAmount === amountCents}
+								>
+									{t('walletAddFunds').replace('{amount}', amount)}
+								</Button>
+							</div>
+						);
+					})}
+				</div>
 
-                            <div className={cn(
-                                'rounded-lg px-3 py-2.5',
-                                'highlighted' in plan && plan.highlighted ? 'bg-brand/15' : 'bg-kumo-tint'
-                            )}>
-                                <p className="text-sm font-semibold text-kumo-default">{t(plan.creditsKey)}</p>
-                                <p className="text-xs text-kumo-subtle mt-0.5">{t('creditsReset')}</p>
-                            </div>
-
-                            <ul className="flex flex-col gap-2 flex-1">
-                                {plan.features.map((feature) => (
-                                    <li key={feature} className="flex items-start gap-2 text-sm text-kumo-default">
-                                        <Check className="size-3.5 text-brand shrink-0 mt-0.5" />
-                                        {t(feature)}
-                                    </li>
-                                ))}
-                            </ul>
-
-                            <Button
-                                variant={'highlighted' in plan && plan.highlighted ? 'primary' : 'secondary'}
-                                className="w-full"
-                                onClick={() => handleSelect(plan.id)}
-                                loading={loading === plan.id}
-                            >
-                                {plan.id === 'free' ? t('startFree') : `${t('getPlan')} ${t(plan.nameKey)}`}
-                            </Button>
-                        </div>
-                    ))}
-                </div>
-
-                <div className="mt-16 max-w-2xl mx-auto grid gap-5">
-                    <h2 className="text-lg font-semibold text-kumo-strong text-center">{t('pricingFaqTitle')}</h2>
-                    {[
-                        { q: t('pricingFaqCreditQuestion'), a: t('pricingFaqCreditAnswer') },
-                        { q: t('pricingFaqRolloverQuestion'), a: t('pricingFaqRolloverAnswer') },
-                        { q: t('pricingFaqFeaturesQuestion'), a: t('pricingFaqFeaturesAnswer') },
-                        { q: t('pricingFaqCancelQuestion'), a: t('pricingFaqCancelAnswer') },
-                    ].map(({ q, a }) => (
-                        <div key={q} className="grid gap-1">
-                            <p className="text-sm font-semibold text-kumo-default">{q}</p>
-                            <p className="text-sm text-kumo-subtle leading-relaxed">{a}</p>
-                        </div>
-                    ))}
-                </div>
-            </main>
-            <MarketingFooter />
-        </div>
-    );
+				<p className="mt-8 text-center text-sm text-kumo-subtle">
+					{t('walletNoSubscription')}
+				</p>
+			</main>
+			<MarketingFooter />
+		</div>
+	);
 }

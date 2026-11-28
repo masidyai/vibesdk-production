@@ -119,7 +119,7 @@ export default function Profile() {
 	};
 	const { copied: copiedUrl, copy: copyUrl } = useCopyToClipboard();
 	const { data: limitsData } = useLimitsContext();
-	const buildUsage = limitsData?.buildUsage;
+	const wallet = limitsData?.wallet;
 
 	const achievements = stats?.achievements || [];
 
@@ -289,11 +289,11 @@ export default function Profile() {
 
 				{/* Stats */}
 				<div className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-					{buildUsage && (
+					{wallet && (
 						<div className="relative overflow-hidden rounded-xl px-4 py-4 bg-kumo-base ring ring-kumo-line/70">
 							<div className="relative grid gap-1">
-								<p className="text-3xl font-semibold tabular-nums text-kumo-strong">{buildUsage.buildsLimit >= 999999 ? buildUsage.buildsUsed : `${buildUsage.buildsUsed}/${buildUsage.buildsLimit}`}</p>
-								<p className="text-sm text-kumo-subtle">{t('buildsPerMonth')}</p>
+								<p className="text-3xl font-semibold tabular-nums text-kumo-strong">${wallet.balanceUsd.toFixed(2)}</p>
+								<p className="text-sm text-kumo-subtle">{t('walletBalance')}</p>
 							</div>
 						</div>
 					)}

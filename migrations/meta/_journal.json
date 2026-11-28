@@ -92,6 +92,13 @@
       "when": 1795427615081,
       "tag": "0012_talented_pestilence",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1795874324000,
+      "tag": "0013_payg_wallet",
+      "breakpoints": true
     }
   ]
 }

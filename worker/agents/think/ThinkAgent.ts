@@ -29,6 +29,60 @@ import { RateLimitService } from '../../services/rate-limit/rateLimits';
 import { hasCloudflareConfigured } from '../../services/rate-limit/usageChecker';
 import type { RateLimitSettings } from '../../services/rate-limit/config';
 import { THINK_MODEL_CONFIG } from './model-config';
+import { estimateInputTokens, type TokenUsage } from '../../services/billing/ai-pricing';
+import { WalletService } from '../../database/services/WalletService';
+
+function getTokenUsage(value: unknown): TokenUsage | null {
+	if (!value || typeof value !== 'object') return null;
+	const usage = value as {
+		prompt_tokens?: unknown;
+		completion_tokens?: unknown;
+		prompt_tokens_details?: { cached_tokens?: unknown };
+	};
+	if (typeof usage.prompt_tokens !== 'number' || typeof usage.completion_tokens !== 'number') {
+		return null;
+	}
+	return {
+		promptTokens: usage.prompt_tokens,
+		completionTokens: usage.completion_tokens,
+		...(typeof usage.prompt_tokens_details?.cached_tokens === 'number'
+			? { cachedPromptTokens: usage.prompt_tokens_details.cached_tokens }
+			: {}),
+	};
+}
+
+function getRequestUsageParams(body: string): {
+	messages: unknown;
+	maxOutputTokens: number;
+} {
+	try {
+		const request = JSON.parse(body) as Record<string, unknown>;
+		const messages = request.messages;
+		const maxTokens = request.max_completion_tokens ?? request.max_tokens;
+		return {
+			messages,
+			maxOutputTokens: typeof maxTokens === 'number' && maxTokens > 0
+				? Math.trunc(maxTokens)
+				: 150_000,
+		};
+	} catch {
+		return { messages: [], maxOutputTokens: 150_000 };
+	}
+}
+
+function includeStreamingUsage(body: string): string {
+	try {
+		const request = JSON.parse(body) as Record<string, unknown>;
+		if (request.stream !== true) return body;
+		const options = request.stream_options && typeof request.stream_options === 'object'
+			? request.stream_options as Record<string, unknown>
+			: {};
+		request.stream_options = { ...options, include_usage: true };
+		return JSON.stringify(request);
+	} catch {
+		return body;
+	}
+}
 
 /**
  * Per-instance configuration pushed into a {@link ThinkAgent} by the host
@@ -123,11 +177,12 @@ function patchToolCallChunk(
 function fixToolCallStream(
 	body: ReadableStream<Uint8Array>,
 	onSignature: (id: string, signature: string) => void,
-	onFinish: () => void,
+	onFinish: (usage: TokenUsage | null) => Promise<void>,
 ): ReadableStream<Uint8Array> {
 	const decoder = new TextDecoder();
 	const encoder = new TextEncoder();
 	let buffer = '';
+	let usage: TokenUsage | null = null;
 	const transformLine = (line: string): string => {
 		const trimmed = line.trimStart();
 		if (!trimmed.startsWith('data:')) return line;
@@ -135,6 +190,7 @@ function fixToolCallStream(
 		if (!payload || payload === '[DONE]') return line;
 		try {
 			const json = JSON.parse(payload) as Record<string, unknown>;
+			usage = getTokenUsage(json.usage) ?? usage;
 			return `data: ${JSON.stringify(patchToolCallChunk(json, onSignature))}`;
 		} catch {
 			return line;
@@ -152,7 +208,7 @@ function fixToolCallStream(
 			},
 			flush(controller) {
 				if (buffer) controller.enqueue(encoder.encode(transformLine(buffer)));
-				onFinish();
+				return onFinish(usage);
 			},
 		}),
 	);
@@ -176,7 +232,12 @@ export class ThinkAgent extends Think<Env> {
 	 * the `extra_content` Google requires for multi-step function calling).
 	 */
 	private readonly thoughtSignatures = new Map<string, string>();
-	private turnUsage: { config: RateLimitSettings; hasCloudflareConfigured: boolean } | null = null;
+	private turnUsage: {
+		config: RateLimitSettings;
+		hasCloudflareConfigured: boolean;
+		messages: unknown;
+		billingTurnId: string;
+	} | null = null;
 
 	/**
 	 * Re-attach harvested Gemini `thought_signature`s to the `tool_calls` in an
@@ -242,17 +303,83 @@ export class ThinkAgent extends Think<Env> {
 		const gatewayFetch: typeof fetch = async (input, init) => {
 			const requestStartedAt = Date.now();
 			const headers = new Headers(init?.headers);
+			const config = this.requireConfig();
+			headers.set('cf-aig-metadata', JSON.stringify({
+				chatId: config.appId,
+				userId: config.userId,
+			}));
 			if (model.useStoredKeys) headers.delete('authorization');
 			let body = init?.body;
-			if (typeof body === 'string') body = this.injectThoughtSignatures(body);
-			const res = await fetch(input as RequestInfo, { ...(init ?? {}), headers, body });
+			if (typeof body === 'string') {
+				body = includeStreamingUsage(this.injectThoughtSignatures(body));
+			}
+			const turnUsage = this.turnUsage;
+			if (!turnUsage) {
+				throw new Error('Think billing context is unavailable; refusing an unmetered AI request');
+			}
+			const walletService = !turnUsage.hasCloudflareConfigured
+				? new WalletService(this.env)
+				: null;
+			let reservationId: string | null = null;
+			if (walletService) {
+				const usageParams = typeof body === 'string'
+					? getRequestUsageParams(body)
+					: { messages: turnUsage.messages, maxOutputTokens: 150_000 };
+				const reservation = await walletService.reserveUsage({
+					userId: config.userId,
+					appId: config.appId,
+					turnId: turnUsage.billingTurnId,
+					modelId: config.model.modelName,
+					inputTokens: estimateInputTokens(
+						usageParams.messages ?? turnUsage.messages,
+						config.model.contextSize ?? 1_048_576,
+					),
+					maxOutputTokens: usageParams.maxOutputTokens,
+				});
+				reservationId = reservation.reservationId;
+			}
+			let res: Response;
+			try {
+				res = await fetch(input as RequestInfo, { ...(init ?? {}), headers, body });
+			} catch (error) {
+				if (walletService && reservationId) {
+					try {
+						await walletService.releaseUsage(reservationId);
+					} catch (releaseError) {
+						console.error('Failed to release Think wallet reservation after request failure', releaseError);
+					}
+				}
+				throw error;
+			}
 			const responseHeadersAt = Date.now();
+			if (!res.ok && walletService && reservationId) {
+				try {
+					await walletService.releaseUsage(reservationId);
+				} catch (releaseError) {
+					console.error('Failed to release Think wallet reservation after provider error', releaseError);
+				}
+				return res;
+			}
 			if (!res.body) {
-				console.info('Think model request completed without a stream', {
+				console.warn('Think model response had no stream; wallet reservation remains pending', {
 					responseHeadersMs: responseHeadersAt - requestStartedAt,
+					reservationId,
 				});
 				return res;
 			}
+			const finalizeUsage = async (usage: TokenUsage | null): Promise<void> => {
+				if (walletService && reservationId && usage) {
+					try {
+						await walletService.settleUsage(reservationId, config.model.modelName, usage);
+					} catch (error) {
+						console.error('Failed to settle Think wallet reservation', {
+							reservationId,
+							error,
+						});
+						throw error;
+					}
+				}
+			};
 			const outHeaders = new Headers(res.headers);
 			// Body length/encoding change after transforming the stream.
 			outHeaders.delete('content-length');
@@ -261,10 +388,20 @@ export class ThinkAgent extends Think<Env> {
 				fixToolCallStream(
 					res.body,
 					(id, sig) => this.thoughtSignatures.set(id, sig),
-					() => console.info('Think model request completed', {
-						responseHeadersMs: responseHeadersAt - requestStartedAt,
-						totalMs: Date.now() - requestStartedAt,
-					}),
+					async (usage) => {
+						await finalizeUsage(usage);
+						const logContext = {
+							responseHeadersMs: responseHeadersAt - requestStartedAt,
+							totalMs: Date.now() - requestStartedAt,
+							usageReported: usage !== null,
+							reservationId,
+						};
+						if (usage === null && walletService && reservationId) {
+							console.warn('Think model stream completed without token usage; reservation remains charged', logContext);
+						} else {
+							console.info('Think model request completed', logContext);
+						}
+					},
 				),
 				{ status: res.status, statusText: res.statusText, headers: outHeaders },
 			);
@@ -323,9 +460,12 @@ export class ThinkAgent extends Think<Env> {
 				this.turnUsage = {
 					config: userConfig.security.rateLimit,
 					hasCloudflareConfigured: hasCloudflare,
+					messages,
+					billingTurnId: crypto.randomUUID(),
 				};
 			} catch (error) {
-				console.warn('Failed to resolve Think credit metering configuration', error);
+				console.error('Failed to resolve Think usage billing configuration', error);
+				throw error;
 			}
 		}
 		console.info('Think context selected', {
@@ -398,6 +538,7 @@ export class ThinkAgent extends Think<Env> {
 	 */
 	override async beforeStep(ctx: PrepareStepContext): Promise<StepConfig | void> {
 		const config = this.getConfig<ThinkAgentConfig>();
+		if (this.turnUsage) this.turnUsage.messages = ctx.messages;
 		if (this.turnUsage && config) {
 			await RateLimitService.enforceLLMCallsRateLimit(
 				this.env,

@@ -3,6 +3,8 @@ import { X } from 'lucide-react';
 import { type UsageSummary, type LimitConfig } from '@/hooks/use-limits';
 import { CloudflareLogo } from './icons/logos';
 import { CREDITS_BANNER_THRESHOLD } from '../../shared/constants/limits';
+import { WALLET_TOP_UP_AMOUNTS_CENTS } from 'shared/constants/billing';
+import { useLocalization } from '@/lib/use-localization';
 
 interface CreditsBannerProps {
 	limitsData?: UsageSummary | null;
@@ -66,6 +68,7 @@ type LimitWindow = 'daily' | 'weekly' | 'monthly' | 'lifetime' | 'rolling';
 interface BannerInfo {
 	content: ReactNode;
 	isConnected: boolean;
+	isWallet?: boolean;
 }
 
 /** Resolve the display reset date, preferring server-provided `resetAt`. */
@@ -77,41 +80,55 @@ function resolveResetDate(limit: LimitConfig): Date | null {
 
 /**
  * Build the banner content for a Cloudflare-connected user whose free tier does not apply
- * (either unlimited plan or free tier exhausted). Renders the Cloudflare logo + gateway balance
+ * (either unlimited usage or the gateway usage limit is exhausted). Renders the gateway balance
  * when credits are known, otherwise a plain fallback string.
  */
 function buildConnectedBalanceContent(
 	credits: UsageSummary['cloudflareCredits'],
-	resetDate: Date | null,
 	fallback: string,
 ): ReactNode {
-	const resetSuffix = resetDate ? ` · free credits reset in ${formatResetIn(resetDate)}` : '';
 	if (!credits) {
-		return `${fallback}${resetSuffix}`;
+		return fallback;
 	}
 	return (
 		<span className="inline-flex items-center gap-1">
 			<CloudflareLogo className="w-3.5 h-3.5" />
-			<span>{formatMoney(credits.credits, credits.currency)} {resetSuffix}</span>
+			<span>{formatMoney(credits.credits, credits.currency)} AI Gateway balance</span>
 		</span>
 	);
 }
 
-function useBannerInfo(limitsData?: UsageSummary | null): { bannerInfo: BannerInfo | null; dismiss: () => void } {
+function useBannerInfo(
+	limitsData: UsageSummary | null | undefined,
+	t: ReturnType<typeof useLocalization>['t'],
+	locale: string,
+): { bannerInfo: BannerInfo | null; dismiss: () => void } {
 	const [isDismissed, setIsDismissed] = useState(false);
 
 	const bannerInfo = useMemo<BannerInfo | null>(() => {
 		if (isDismissed || !limitsData) return null;
 		const { config, usage, hasUserToken, hasCloudflareConfigured, cloudflareCredits } = limitsData;
 		const isConnected = hasUserToken && hasCloudflareConfigured;
-
-		// Unlimited access: for Cloudflare-connected users show their gateway balance + when free credits reset.
-		if (config?.unlimited) {
-			if (!isConnected) return null;
-			if (cloudflareCredits && cloudflareCredits.credits >= CREDITS_BANNER_THRESHOLD) return null;
-			const resetDate = config.limit ? resolveResetDate(config.limit) : null;
+		if (!isConnected) {
+			const balance = limitsData.wallet.balanceUsd;
+			if (balance >= WALLET_TOP_UP_AMOUNTS_CENTS[0] / 100) return null;
 			return {
-				content: buildConnectedBalanceContent(cloudflareCredits, resetDate, 'Connected to AI Gateway'),
+				content: `${t('walletBalance')}: ${new Intl.NumberFormat(locale, {
+					style: 'currency',
+					currency: 'USD',
+					minimumFractionDigits: 2,
+					maximumFractionDigits: 2,
+				}).format(balance)}`,
+				isConnected: false,
+				isWallet: true,
+			};
+		}
+
+		// Show the user's own gateway balance when their gateway has no platform quota.
+		if (config?.unlimited) {
+			if (cloudflareCredits && cloudflareCredits.credits >= CREDITS_BANNER_THRESHOLD) return null;
+			return {
+				content: buildConnectedBalanceContent(cloudflareCredits, 'Connected to AI Gateway'),
 				isConnected: true,
 			};
 		}
@@ -126,11 +143,11 @@ function useBannerInfo(limitsData?: UsageSummary | null): { bannerInfo: BannerIn
 		// Hide banner when remaining free credits are above the threshold
 		if (remaining >= CREDITS_BANNER_THRESHOLD) return null;
 
-		// Free tier exhausted: if connected, surface the gateway balance instead of '0 free credits remaining'.
+		// Gateway usage limit exhausted: surface the gateway balance instead of a zero quota.
 		if (remaining <= 0 && isConnected) {
 			if (cloudflareCredits && cloudflareCredits.credits >= CREDITS_BANNER_THRESHOLD) return null;
 			return {
-				content: buildConnectedBalanceContent(cloudflareCredits, resetDate, 'Free credits exhausted · using your AI Gateway'),
+				content: buildConnectedBalanceContent(cloudflareCredits, 'AI Gateway usage limit reached'),
 				isConnected: true,
 			};
 		}
@@ -166,13 +183,14 @@ function useBannerInfo(limitsData?: UsageSummary | null): { bannerInfo: BannerIn
 			content: `${formatValue(remaining)} ${unit} remaining${resetText}`.trim(),
 			isConnected,
 		};
-	}, [limitsData, isDismissed]);
+	}, [limitsData, isDismissed, t, locale]);
 
 	return { bannerInfo, dismiss: () => setIsDismissed(true) };
 }
 
 export function CreditsBanner({ limitsData, onConnectCloudflare, className, children, radius = 12 }: CreditsBannerProps) {
-	const { bannerInfo, dismiss } = useBannerInfo(limitsData);
+	const { t, locale } = useLocalization();
+	const { bannerInfo, dismiss } = useBannerInfo(limitsData, t, locale);
 
 	if (children) {
 		return (
@@ -182,6 +200,7 @@ export function CreditsBanner({ limitsData, onConnectCloudflare, className, chil
 						bannerInfo={bannerInfo}
 						onConnectCloudflare={onConnectCloudflare}
 						onDismiss={dismiss}
+						walletButtonLabel={t('walletManage')}
 						style={{ paddingBottom: radius + 6, marginBottom: -radius, borderTopLeftRadius: radius, borderTopRightRadius: radius, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}
 					/>
 				)}
@@ -197,6 +216,7 @@ export function CreditsBanner({ limitsData, onConnectCloudflare, className, chil
 			bannerInfo={bannerInfo}
 			onConnectCloudflare={onConnectCloudflare}
 			onDismiss={dismiss}
+			walletButtonLabel={t('walletManage')}
 			className={className}
 		/>
 	);
@@ -206,12 +226,14 @@ function BannerContent({
 	bannerInfo,
 	onConnectCloudflare,
 	onDismiss,
+	walletButtonLabel,
 	className,
 	style,
 }: {
 	bannerInfo: BannerInfo;
 	onConnectCloudflare?: () => void;
 	onDismiss: () => void;
+	walletButtonLabel: string;
 	className?: string;
 	style?: React.CSSProperties;
 }) {
@@ -224,7 +246,15 @@ function BannerContent({
 				{bannerInfo.content}
 			</span>
 			<div className="flex items-center gap-1.5">
-				{!bannerInfo.isConnected && (
+				{bannerInfo.isWallet ? (
+					<button
+						type="button"
+						onClick={() => { window.location.href = '/pricing'; }}
+						className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-sm text-white bg-brand/25 hover:bg-brand transition-colors duration-200"
+					>
+						{walletButtonLabel}
+					</button>
+				) : !bannerInfo.isConnected && (
 					<button
 						type="button"
 						onClick={onConnectCloudflare}

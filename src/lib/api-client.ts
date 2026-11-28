@@ -1362,8 +1362,9 @@ class ApiClient {
 	/**
 	 * Get user's usage limits and Cloudflare credits
 	 */
-	async getLimitsUsage(): Promise<ApiResponse<any>> {
-		return this.request<any>('/api/limits/usage');
+	async getLimitsUsage(appId?: string): Promise<ApiResponse<unknown>> {
+		const query = appId ? `?appId=${encodeURIComponent(appId)}` : '';
+		return this.request<unknown>(`/api/limits/usage${query}`);
 	}
 
 	// ===============================
@@ -1418,16 +1419,11 @@ class ApiClient {
 	// Billing API Methods
 	// ================================
 
-	async getBillingPlans(): Promise<ApiResponse<{ plans: unknown[] }>> {
-		return this.request('/api/billing/plans', undefined, true);
-	}
-
-	async createCheckoutSession(plan: 'pro' | 'team' | 'enterprise'): Promise<ApiResponse<{ url: string }>> {
-		return this.request('/api/billing/checkout', { method: 'POST', body: JSON.stringify({ plan }) });
-	}
-
-	async createBillingPortalSession(): Promise<ApiResponse<{ url: string }>> {
-		return this.request('/api/billing/portal', { method: 'POST' });
+	async createCheckoutSession(amountCents: number): Promise<ApiResponse<{ url: string }>> {
+		return this.request('/api/billing/checkout', {
+			method: 'POST',
+			body: JSON.stringify({ amountCents }),
+		});
 	}
 
 	// ================================

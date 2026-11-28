@@ -36,10 +36,10 @@ function createNoTokenDialog(onConnect: () => void, onClose: () => void): React.
 						<AlertCircle className="h-10 w-10 text-text-tertiary" />
 					</div>
 					<DialogTitle className="text-xl">
-						Daily free limit exhausted
+						Reconnect Cloudflare
 					</DialogTitle>
 					<DialogDescription className="pt-2 text-sm">
-						You've used your free credits. Connect your Cloudflare account to continue building with your own credits.{' '}
+						Reconnect the Cloudflare account selected for your AI Gateway to continue using its balance.{' '}
 						<a
 							href="https://developers.cloudflare.com/ai-gateway/"
 							target="_blank"
@@ -287,40 +287,31 @@ export function getDeployGateDialog(
 	}
 }
 
-/**
- * Build limit dialog -- shown when monthly free build cap is reached.
- */
-function createBuildLimitDialog(buildsUsed: number, buildsLimit: number, onClose: () => void): React.ReactElement {
+function createWalletTopUpDialog(onClose: () => void): React.ReactElement {
 	return (
 		<Dialog open={true} onOpenChange={onClose}>
-			<DialogContent className="sm:max-w-lg">
+			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
 					<div className="mb-2"><AlertCircle className="h-10 w-10 text-amber-500" /></div>
-					<DialogTitle className="text-xl">You're out of credits this month</DialogTitle>
+					<DialogTitle className="text-xl">Your wallet needs funds</DialogTitle>
 					<DialogDescription className="pt-2 text-sm">
-						You've used <strong>{buildsUsed} of {buildsLimit}</strong> credits.
-						Upgrade to keep building &mdash; all plans include every feature.
+						Add funds to your Masidy wallet to continue using platform AI. You only pay for usage.
 					</DialogDescription>
 				</DialogHeader>
-				<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-3">
-					<div className="rounded-lg border border-kumo-line p-3 grid gap-1.5">
-						<p className="text-sm font-semibold">Pro &mdash; $19/mo</p>
-						<p className="text-xs text-kumo-subtle">50 credits/month</p>
-						<Button variant="default" size="sm" className="w-full" onClick={() => { window.location.href = '/pricing'; }}>Upgrade to Pro</Button>
-					</div>
-					<div className="rounded-lg border border-kumo-line p-3 grid gap-1.5">
-						<p className="text-sm font-semibold">Team &mdash; $49/mo</p>
-						<p className="text-xs text-kumo-subtle">200 credits/month</p>
-						<Button variant="outline" size="sm" className="w-full" onClick={() => { window.location.href = '/pricing'; }}>Get Team</Button>
-					</div>
-					<div className="rounded-lg border border-kumo-line p-3 grid gap-1.5">
-						<p className="text-sm font-semibold">Enterprise &mdash; $199/mo</p>
-						<p className="text-xs text-kumo-subtle">1,000 credits/month</p>
-						<Button variant="outline" size="sm" className="w-full" onClick={() => { window.location.href = '/pricing'; }}>Get Enterprise</Button>
-					</div>
-				</div>
-				<DialogFooter>
-					<Button variant="ghost" size="sm" onClick={onClose}>Maybe later</Button>
+				<DialogFooter className="sm:justify-start gap-2">
+					<Button
+						type="button"
+						onClick={() => {
+							onClose();
+							window.location.href = '/pricing';
+						}}
+						className="w-full sm:w-auto bg-brand-primary hover:bg-brand-primary/90 text-white"
+					>
+						Add funds
+					</Button>
+					<Button type="button" variant="outline" onClick={onClose} className="w-full sm:w-auto">
+						Not now
+					</Button>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
@@ -343,22 +334,12 @@ export function checkCanSendPrompt(
 
 	const { limitCheck, hasUserToken, hasCloudflareConfigured, cloudflareCredits } = limitsData;
 
-	// Check build limit first -- hit monthly cap means upgrade needed
-	if (limitsData.buildUsage && !limitsData.buildUsage.withinLimits) {
-		return {
-			canProceed: false,
-			dialogComponent: createBuildLimitDialog(limitsData.buildUsage.buildsUsed, limitsData.buildUsage.buildsLimit, onClose),
-		};
-	}
-
-	// If within limits, allow proceed
-	if (limitCheck.withinLimits) {
+	// Platform AI is charged to the wallet; Cloudflare quota checks only apply
+	// when the user has selected their own AI Gateway.
+	if (!hasCloudflareConfigured) {
 		return { canProceed: true };
 	}
 
-	// Free limits are exhausted, check Cloudflare status
-	
-	// Case 1: No Cloudflare token connected
 	if (!hasUserToken) {
 		return {
 			canProceed: false,
@@ -366,31 +347,21 @@ export function checkCanSendPrompt(
 		};
 	}
 
-	// Case 2: Has token but not configured (no AI Gateway setup)
-	if (hasUserToken && !hasCloudflareConfigured) {
+	const credits = cloudflareCredits?.credits ?? 0;
+	if (credits < MINIMUM_CLOUDFLARE_BALANCE) {
 		return {
 			canProceed: false,
-			dialogComponent: createNotConfiguredDialog(onClose),
+			dialogComponent: createInsufficientBalanceDialog(
+				credits,
+				cloudflareCredits?.accountId,
+				onClose
+			),
 		};
 	}
 
-	// Case 3: Configured but insufficient credits
-	if (hasUserToken && hasCloudflareConfigured) {
-		const credits = cloudflareCredits?.credits ?? 0;
-		
-		if (credits < MINIMUM_CLOUDFLARE_BALANCE) {
-			return {
-				canProceed: false,
-				dialogComponent: createInsufficientBalanceDialog(
-					credits,
-					cloudflareCredits?.accountId,
-					onClose
-				),
-			};
-		}
-	}
+	if (limitCheck.withinLimits) return { canProceed: true };
 
-	// If we got here, user has token, is configured, and has enough credits
+	// If we got here, user has a configured gateway and sufficient balance.
 	return { canProceed: true };
 }
 
@@ -402,8 +373,12 @@ export function checkCanSendPrompt(
 export function getBackendLimitDialog(
 	limitsData: UsageSummary | null,
 	onConnect: () => void,
-	onClose: () => void
+	onClose: () => void,
+	errorCode?: string,
 ): LimitCheckDialogResult {
+	if (errorCode === 'INSUFFICIENT_WALLET_BALANCE') {
+		return { canProceed: false, dialogComponent: createWalletTopUpDialog(onClose) };
+	}
 	// Use the same logic as checkCanSendPrompt, but don't check if within limits
 	// (backend already determined limits are exceeded)
 	if (!limitsData) {

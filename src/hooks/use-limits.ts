@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuth } from '@/contexts/auth-context';
+import type { WalletUsageData } from '@/api-types';
 
 export interface LimitConfig {
 	type: 'prompts' | 'tokens' | 'cost' | 'credits';
@@ -74,18 +75,11 @@ export interface UsageSummary {
 		accountName?: string;
 		accountId?: string;
 	} | null;
-buildUsage?: {
-buildsUsed: number;
-buildsLimit: number;
-plan: 'free' | 'pro' | 'team' | 'enterprise';
-periodStart: string;
-periodEnd: string;
-withinLimits: boolean;
-} | null;
+wallet: WalletUsageData;
 }
 
-export async function fetchLimitsUsage(): Promise<UsageSummary> {
-	const result = await apiClient.getLimitsUsage();
+export async function fetchLimitsUsage(appId?: string): Promise<UsageSummary> {
+	const result = await apiClient.getLimitsUsage(appId);
 	if (result.success && result.data) {
 		return result.data as UsageSummary;
 	}
@@ -98,7 +92,7 @@ export function useLimits() {
 
 	const query = useQuery({
 		queryKey: queryKeys.account.limits.usage(user?.id),
-		queryFn: fetchLimitsUsage,
+		queryFn: () => fetchLimitsUsage(),
 		enabled,
 	});
 

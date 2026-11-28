@@ -3,7 +3,7 @@
  */
 import { BaseService } from './BaseService';
 import * as schema from '../schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import { generateId } from '../../utils/idGenerator';
 import { SubscriptionService } from './SubscriptionService';
 
@@ -30,22 +30,42 @@ export class UsageService extends BaseService {
             .get();
         if (existing) return existing;
 
-        const [created] = await this.database
+        await this.database
             .insert(schema.userUsage)
             .values({ id: generateId(), userId, periodStart, buildsUsed: 0 })
-            .returning();
+            .onConflictDoNothing();
+
+        const created = await this.database
+            .select()
+            .from(schema.userUsage)
+            .where(
+                and(
+                    eq(schema.userUsage.userId, userId),
+                    eq(schema.userUsage.periodStart, periodStart),
+                ),
+            )
+            .get();
+        if (!created) {
+            throw new Error(`Failed to initialize build usage for user ${userId}`);
+        }
         return created;
     }
 
     /** Increment the build counter for the current month. Returns new count. */
     async incrementBuildCount(userId: string): Promise<number> {
         const row = await this.getOrCreateCurrentUsage(userId);
-        const newCount = row.buildsUsed + 1;
-        await this.database
+        const [updated] = await this.database
             .update(schema.userUsage)
-            .set({ buildsUsed: newCount, updatedAt: new Date() })
-            .where(eq(schema.userUsage.id, row.id));
-        return newCount;
+            .set({
+                buildsUsed: sql`${schema.userUsage.buildsUsed} + 1`,
+                updatedAt: new Date(),
+            })
+            .where(eq(schema.userUsage.id, row.id))
+            .returning({ buildsUsed: schema.userUsage.buildsUsed });
+        if (!updated) {
+            throw new Error(`Failed to increment build usage for user ${userId}`);
+        }
+        return updated.buildsUsed;
     }
 
     /** Get current month usage + plan limits. */
@@ -78,4 +98,19 @@ export class UsageService extends BaseService {
             withinLimits: !Number.isFinite(limit) || usage.buildsUsed < limit,
         };
     }
+}
+
+export function shouldBlockBuildForMonthlyLimit(
+    withinLimits: boolean,
+    projectAlreadyGenerated: boolean,
+): boolean {
+    return !withinLimits && !projectAlreadyGenerated;
+}
+
+export function shouldRecordBuildCredit(
+    creditAlreadyConsumed: boolean | undefined,
+    projectGenerated: boolean,
+    previewDeploymentSucceeded: boolean,
+): boolean {
+    return !creditAlreadyConsumed && projectGenerated && previewDeploymentSucceeded;
 }

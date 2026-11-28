@@ -97,6 +97,13 @@ export const queryKeys = {
 					...queryKeys.account.limits.usageAll(),
 					userId ?? 'anonymous',
 				] as const,
+			projectUsage: (appId: string, userId?: string | null) =>
+				[
+					...queryKeys.account.limits.usageAll(),
+					'project',
+					appId,
+					userId ?? 'anonymous',
+				] as const,
 		},
 	},
 };

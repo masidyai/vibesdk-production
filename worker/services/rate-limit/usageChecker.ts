@@ -397,14 +397,10 @@ export async function getUserGateway(
  * rate-limit bypass does not apply.
  */
 export async function hasCloudflareConfigured(env: Env, userId: string): Promise<boolean> {
-	try {
-		const { enabled } = await new UserService(env).getAiGatewayPreference(userId);
-		if (!enabled) return false;
+	const { enabled } = await new UserService(env).getAiGatewayPreference(userId);
+	if (!enabled) return false;
 
-		const accountService = new CloudflareAccountService(env);
-		const selection = await accountService.getUserSelection(userId);
-		return !!(selection.accountId && selection.gatewayId);
-	} catch {
-		return false;
-	}
+	const accountService = new CloudflareAccountService(env);
+	const selection = await accountService.getUserSelection(userId);
+	return !!(selection.accountId && selection.gatewayId);
 }

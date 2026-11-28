@@ -75,6 +75,7 @@ export interface HandleMessageDeps {
     setBlueprint: React.Dispatch<React.SetStateAction<BlueprintType | undefined>>;
     setQuery: React.Dispatch<React.SetStateAction<string | undefined>>;
     setPreviewUrl: React.Dispatch<React.SetStateAction<string | undefined>>;
+    setBuildCompleted: React.Dispatch<React.SetStateAction<boolean>>;
     setTotalFiles: React.Dispatch<React.SetStateAction<number | undefined>>;
     setIsRedeployReady: React.Dispatch<React.SetStateAction<boolean>>;
     setIsPreviewDeploying: React.Dispatch<React.SetStateAction<boolean>>;
@@ -160,6 +161,7 @@ export function createWebSocketMessageHandler(deps: HandleMessageDeps) {
             setBlueprint,
             setQuery,
             setPreviewUrl,
+            setBuildCompleted,
             setTotalFiles,
             setIsRedeployReady,
             setIsPreviewDeploying,
@@ -671,6 +673,7 @@ export function createWebSocketMessageHandler(deps: HandleMessageDeps) {
                 updateStage('code', { status: 'active' });
                 setTotalFiles(message.totalFiles);
                 setIsGenerating(true);
+                setBuildCompleted(false);
                 break;
             }
 
@@ -1145,6 +1148,7 @@ export function createWebSocketMessageHandler(deps: HandleMessageDeps) {
             }
 
             case 'usage_updated': {
+                if (message.buildCompleted) setBuildCompleted(true);
                 // Dispatch global event so all components can react
                 window.dispatchEvent(new CustomEvent('usage-updated'));
                 
@@ -1169,7 +1173,10 @@ export function createWebSocketMessageHandler(deps: HandleMessageDeps) {
                 });
                 
                 // Check if error should be shown as dialog instead of chat message
-                if (errorData.showAsPopup && errorData.code === 'USAGE_LIMIT_EXCEEDED') {
+                if (
+                    errorData.showAsPopup
+                    && (errorData.code === 'USAGE_LIMIT_EXCEEDED' || errorData.code === 'INSUFFICIENT_WALLET_BALANCE')
+                ) {
                     logger.info('🚨 Opening backend error dialog');
                     // Show as dialog with CTA for limit errors
                     setBackendErrorDialog({
@@ -1205,6 +1212,14 @@ export function createWebSocketMessageHandler(deps: HandleMessageDeps) {
 
             case 'rate_limit_error': {
                 const errorData = message.error;
+                if (errorData.code === 'INSUFFICIENT_WALLET_BALANCE') {
+                    setBackendErrorDialog({
+                        isOpen: true,
+                        errorCode: 'INSUFFICIENT_WALLET_BALANCE',
+                        errorMessage: errorData.message,
+                    });
+                    break;
+                }
                 const rateLimitMessage = handleRateLimitError(
                     errorData.details,
                     onDebugMessage

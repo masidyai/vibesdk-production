@@ -114,6 +114,7 @@ export function useChat({
 	const [bootstrapFiles, setBootstrapFiles] = useState<FileType[]>([]);
 	const [blueprint, setBlueprint] = useState<BlueprintType>();
 	const [previewUrl, setPreviewUrl] = useState<string>();
+	const [buildCompleted, setBuildCompleted] = useState(false);
 	const [query, setQuery] = useState<string>();
 	const [behaviorType, setBehaviorType] = useState<BehaviorType>(getInitialBehaviorType());
 	const [internalProjectType, setInternalProjectType] = useState<ProjectType>(projectType);
@@ -269,6 +270,7 @@ export function useChat({
 			setBlueprint,
 			setQuery,
 			setPreviewUrl,
+			setBuildCompleted,
 			setTotalFiles,
 			setIsRedeployReady,
 			setIsPreviewDeploying,
@@ -330,6 +332,7 @@ export function useChat({
 			updateStage,
 			sendMessage,
 			loadBootstrapFiles,
+			setBuildCompleted,
 			refetchLimits,
 			onDebugMessage,
 			onTerminalMessage,
@@ -830,6 +833,7 @@ export function useChat({
 		files,
 		blueprint,
 		previewUrl,
+		buildCompleted,
 		isGeneratingBlueprint,
 		isBootstrapping,
 		totalFiles,

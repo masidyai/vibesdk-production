@@ -25,6 +25,8 @@ import { getMaxToolCallingDepth, MAX_LLM_MESSAGES } from '../constants';
 import { executeToolCallsWithDependencies } from './toolExecution';
 import { CompletionDetector } from './completionDetection';
 import { createLogger } from '../../logger';
+import { estimateInputTokens, type TokenUsage } from '../../services/billing/ai-pricing';
+import { WalletService } from '../../database/services/WalletService';
 
 const logger = createLogger('Inference');
 
@@ -85,6 +87,27 @@ function optimizeInputs(messages: Message[]): Message[] {
         ...message,
         content: optimizeMessageContent(message.content),
     }));
+}
+
+function getTokenUsage(value: unknown): TokenUsage | null {
+    if (!value || typeof value !== 'object') return null;
+    const usage = value as {
+        prompt_tokens?: unknown;
+        completion_tokens?: unknown;
+        prompt_tokens_details?: { cached_tokens?: unknown };
+    };
+    if (
+        typeof usage.prompt_tokens !== 'number'
+        || typeof usage.completion_tokens !== 'number'
+    ) return null;
+
+    return {
+        promptTokens: usage.prompt_tokens,
+        completionTokens: usage.completion_tokens,
+        ...(typeof usage.prompt_tokens_details?.cached_tokens === 'number'
+            ? { cachedPromptTokens: usage.prompt_tokens_details.cached_tokens }
+            : {}),
+    };
 }
 
 // Streaming tool-call accumulation helpers 
@@ -458,9 +481,6 @@ export async function getConfigurationForModel(
                     baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
                     apiKey: env.GOOGLE_AI_STUDIO_API_KEY,
                 };
-            case 'workers-ai':
-                // Workers AI routes through CF AI binding
-                break;
             case 'anthropic':
                 return {
                     baseURL: 'https://api.anthropic.com/v1/',
@@ -535,6 +555,7 @@ type InferArgsBase = {
     shouldUseUserKey?: boolean;
     userApiToken?: string | null;
     userGateway?: { accountId: string; gatewaySlug: string } | null;
+    billingTurnId?: string;
 };
 
 type InferArgsStructured = InferArgsBase & {
@@ -715,6 +736,7 @@ export async function infer<OutputSchema extends z.ZodObject>({
     shouldUseUserKey,
     userApiToken,
     userGateway,
+    billingTurnId,
 }: InferArgsBase & {
     schema?: OutputSchema;
     schemaName?: string;
@@ -760,6 +782,8 @@ export async function infer<OutputSchema extends z.ZodObject>({
         onUsageConsumed?.();
         
         const modelConfig = AI_MODEL_CONFIG[modelName as AIModels];
+        const walletService = isUsingBYOK || hasCfConnected ? null : new WalletService(env);
+        let walletReservation: { reservationId: string } | null = null;
 
         const { apiKey, baseURL, defaultHeaders } = await getConfigurationForModel(
             modelConfig,
@@ -883,6 +907,21 @@ export async function infer<OutputSchema extends z.ZodObject>({
             }
         }
 
+        if (walletService) {
+            const reservation = await walletService.reserveUsage({
+                userId: metadata.userId,
+                appId: metadata.agentId,
+                turnId: billingTurnId,
+                modelId: modelName,
+                inputTokens: estimateInputTokens(
+                    messagesToPass,
+                    modelConfig?.contextSize ?? 1_048_576,
+                ),
+                maxOutputTokens: maxTokens || 150000,
+            });
+            walletReservation = { reservationId: reservation.reservationId };
+        }
+
         console.log(`Running inference with ${modelName} using structured output with ${format} format, reasoning effort: ${reasoning_effort}, max tokens: ${maxTokens}, temperature: ${temperature}, frequency_penalty: ${frequency_penalty}, baseURL: ${baseURL}`);
 
         const toolsOpts = tools ? {
@@ -902,6 +941,7 @@ export async function infer<OutputSchema extends z.ZodObject>({
                 messages: messagesToPass as OpenAI.ChatCompletionMessageParam[],
                 max_completion_tokens: maxTokens || 150000,
                 stream: stream ? true : false,
+                ...(stream ? { stream_options: { include_usage: true } } : {}),
                 reasoning_effort: modelConfig.nonReasoning ? undefined : reasoning_effort,
                 temperature,
                 frequency_penalty,
@@ -929,9 +969,21 @@ export async function infer<OutputSchema extends z.ZodObject>({
 
             //     throw new RateLimitExceededError('Rate limit exceeded in LLM calls, Please try again later', RateLimitType.LLM_CALLS);
             // }
+            if (walletService && walletReservation) {
+                try {
+                    await walletService.releaseUsage(walletReservation.reservationId);
+                } catch (releaseError) {
+                    logger.error('Failed to release wallet reservation after inference request failure', {
+                        userId: metadata.userId,
+                        reservationId: walletReservation.reservationId,
+                        error: releaseError,
+                    });
+                }
+            }
             throw error;
         }
         let toolCalls: ChatCompletionMessageFunctionToolCall[] = [];
+        let actualTokenUsage: TokenUsage | null = null;
 
         /*
         * Handle LLM response
@@ -949,6 +1001,7 @@ export async function infer<OutputSchema extends z.ZodObject>({
                 const orderCounterRef = { value: 0 };
                 
                 for await (const event of response) {
+                    actualTokenUsage = getTokenUsage((event as ChatCompletionChunk).usage) ?? actualTokenUsage;
                     const delta = (event as ChatCompletionChunk).choices[0]?.delta;
                     
                     // Provider-specific logging
@@ -1020,6 +1073,7 @@ export async function infer<OutputSchema extends z.ZodObject>({
                 console.error('Expected a stream response but received a ChatCompletion object.');
                 // Properly extract both content and tool calls from non-stream response
                 const completion = response as OpenAI.ChatCompletion;
+                actualTokenUsage = getTokenUsage(completion.usage);
                 const message = completion.choices[0]?.message;
                 if (message) {
                     content = message.content || '';
@@ -1028,16 +1082,34 @@ export async function infer<OutputSchema extends z.ZodObject>({
             }
         } else {
             // If not streaming, get the full response content (response is ChatCompletion)
-            content = (response as OpenAI.ChatCompletion).choices[0]?.message?.content || '';
-            const allToolCalls = ((response as OpenAI.ChatCompletion).choices[0]?.message?.tool_calls as ChatCompletionMessageFunctionToolCall[] || []);
+            const completion = response as OpenAI.ChatCompletion;
+            actualTokenUsage = getTokenUsage(completion.usage);
+            content = completion.choices[0]?.message?.content || '';
+            const allToolCalls = (completion.choices[0]?.message?.tool_calls as ChatCompletionMessageFunctionToolCall[] || []);
             const droppedNonStream = allToolCalls.filter(tc => !tc.function.name || tc.function.name.trim() === '');
             if (droppedNonStream.length) {
                 console.warn(`[TOOL_CALL_WARNING] Dropping ${droppedNonStream.length} non-stream tool_call(s) without function name`, droppedNonStream);
             }
             toolCalls = allToolCalls.filter(tc => tc.function.name && tc.function.name.trim() !== '');
             // Also print the total number of tokens used in the prompt
-            const totalTokens = (response as OpenAI.ChatCompletion).usage?.total_tokens;
+            const totalTokens = completion.usage?.total_tokens;
             console.log(`Total tokens used in prompt: ${totalTokens}`);
+        }
+
+        if (walletService && walletReservation) {
+            try {
+                await walletService.settleUsage(walletReservation.reservationId, modelName, actualTokenUsage);
+            } catch (settlementError) {
+                logger.error('Failed to settle wallet reservation after inference', {
+                    userId: metadata.userId,
+                    reservationId: walletReservation.reservationId,
+                    error: settlementError,
+                });
+                throw new RateLimitExceededError(
+                    'Could not finalize the AI usage charge. The reserved amount remains in your wallet; please retry shortly.',
+                    RateLimitType.LLM_CALLS,
+                );
+            }
         }
 
         const assistantMessage: Message = { role: "assistant" as MessageRole, content, tool_calls: toolCalls };

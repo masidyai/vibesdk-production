@@ -183,6 +183,7 @@ export async function executeInference<T extends z.ZodObject>(   {
                 shouldUseUserKey: context.shouldUseUserKey,
                 userApiToken: context.userApiToken,
                 userGateway: context.userGateway,
+                billingTurnId: context.billingTurnId,
             }) : await infer({
                 env,
                 metadata: context.metadata,
@@ -202,6 +203,7 @@ export async function executeInference<T extends z.ZodObject>(   {
                 shouldUseUserKey: context.shouldUseUserKey,
                 userApiToken: context.userApiToken,
                 userGateway: context.userGateway,
+                billingTurnId: context.billingTurnId,
             });
             logger.info(`Successfully completed ${agentActionName} operation`);
             // console.log(result);

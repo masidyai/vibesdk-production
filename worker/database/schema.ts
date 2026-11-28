@@ -708,6 +708,29 @@ export const userUsage = sqliteTable('user_usage', {
     userPeriodIdx: uniqueIndex('user_usage_user_period_idx').on(table.userId, table.periodStart),
 }));
 
+export const wallets = sqliteTable('wallets', {
+    userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+    balanceMicroUsd: integer('balance_micro_usd').notNull().default(0),
+    createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const walletTransactions = sqliteTable('wallet_transactions', {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type', { enum: ['top_up', 'usage_reservation', 'usage_adjustment'] }).notNull(),
+    amountMicroUsd: integer('amount_micro_usd').notNull(),
+    aiCostMicroUsd: integer('ai_cost_micro_usd').notNull().default(0),
+    modelId: text('model_id'),
+    appId: text('app_id'),
+    sourceKey: text('source_key').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+    sourceKeyIdx: uniqueIndex('wallet_transactions_source_key_idx').on(table.sourceKey),
+    userCreatedIdx: index('wallet_transactions_user_created_idx').on(table.userId, table.createdAt),
+    appIdx: index('wallet_transactions_app_idx').on(table.appId),
+}));
+
 export type App = typeof apps.$inferSelect;
 export type NewApp = typeof apps.$inferInsert;
 

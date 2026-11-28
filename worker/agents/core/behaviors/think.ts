@@ -596,6 +596,21 @@ export class ThinkCodingBehavior
 		});
 		try {
 			await stub.chat(text, forwarder);
+		} catch (error) {
+			const errorRecord = error && typeof error === 'object'
+				? error as { code?: unknown; message?: unknown }
+				: undefined;
+			if (errorRecord?.code === 'INSUFFICIENT_WALLET_BALANCE') {
+				this.broadcast(WebSocketMessageResponses.ERROR, {
+					error: typeof errorRecord.message === 'string'
+						? errorRecord.message
+						: 'Your Masidy wallet balance is too low. Add funds to continue.',
+					code: 'INSUFFICIENT_WALLET_BALANCE',
+					showAsPopup: true,
+				});
+			} else {
+				throw error;
+			}
 		} finally {
 			this.logger.info('Think turn completed', {
 				durationMs: Date.now() - turnStartedAt,
@@ -852,6 +867,7 @@ export class ThinkCodingBehavior
 			return;
 		}
 
+		this.previewDeploymentCompleted = true;
 		const commitHash = parsed && typeof parsed.commit_hash === 'string' ? parsed.commit_hash : undefined;
 		if (commitHash) {
 			this.setState({ ...this.state, lastDeployedCommit: commitHash });
@@ -859,6 +875,9 @@ export class ThinkCodingBehavior
 		try {
 			const url = await this.getBrowserPreviewURL();
 			this.broadcast(WebSocketMessageResponses.DEPLOYMENT_COMPLETED, { previewURL: url });
+			this.broadcast(WebSocketMessageResponses.USAGE_UPDATED, {
+				message: 'Wallet usage updated',
+			});
 			// Auto-capture screenshot for app card thumbnail (best-effort, non-blocking)
 			const previewForScreenshot = url.split('?')[0]; // strip token
 			if (previewForScreenshot) {

@@ -5,7 +5,8 @@
 
 import { useLimitsContext } from '@/contexts/limits-context';
 import type { UsageSummary } from '@/hooks/use-limits';
-import { Loader2, LucideGlobeLock } from 'lucide-react';
+import { Loader2, LucideGlobeLock, Wallet } from 'lucide-react';
+import { useLocalization } from '@/lib/use-localization';
 
 interface UsageLimitsBadgeProps {
 	onConnect: () => void;
@@ -24,11 +25,15 @@ export interface UsageLimitsBadgeState {
 	creditsText: string;
 	needsConfiguration: boolean;
 	showUsage: boolean;
+	showWallet: boolean;
+	walletBalanceText: string;
+	walletDetailText: string;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- Shared with the sidebar menu to reuse the badge's exact derived state.
 export function useUsageLimitsBadgeState(): UsageLimitsBadgeState {
 	const { data, loading, error } = useLimitsContext();
+	const { t, locale } = useLocalization();
 
 	// Get usage info
 	let usageText = '';
@@ -39,6 +44,9 @@ export function useUsageLimitsBadgeState(): UsageLimitsBadgeState {
 	let creditsText = '';
 	let needsConfiguration = false;
 	let showUsage = false;
+	let showWallet = false;
+	let walletBalanceText = '';
+	let walletDetailText = '';
 	const hidden = !loading && Boolean(data && !data.cloudflareConnectEnabled);
 
 	if (!hidden && !loading && !error && data && data.config) {
@@ -52,11 +60,20 @@ export function useUsageLimitsBadgeState(): UsageLimitsBadgeState {
 		} = data;
 		const limit = config.limit;
 		hasUserToken = userHasToken;
+		walletBalanceText = `${t('walletBalance')}: ${new Intl.NumberFormat(locale, {
+			style: 'currency',
+			currency: 'USD',
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 2,
+		}).format(data.wallet.balanceUsd)}`;
+		walletDetailText = t('walletPayAsYouGo');
 
 		// If user has token but hasn't configured account/gateway
 		if (hasUserToken && !hasCloudflareConfigured) {
 			needsConfiguration = true;
 		}
+		showWallet = !hasCloudflareConfigured && !needsConfiguration;
+		if (showWallet) isExhausted = data.wallet.balanceUsd <= 0;
 
 		// Backend indicates both that the OAuth cookie is present and an
 		// account/gateway is configured; safe to show the credit balance.
@@ -68,7 +85,7 @@ export function useUsageLimitsBadgeState(): UsageLimitsBadgeState {
 				: `$${creditsAmount} credits`;
 		}
 
-		if (limit && !config.unlimited) {
+		if (limit && !config.unlimited && hasCloudflareConfigured) {
 			const current = usage[limit.type]?.[limit.window] || 0;
 			const max = limit.maxValue;
 			const remaining = Math.max(0, max - current);
@@ -127,6 +144,9 @@ export function useUsageLimitsBadgeState(): UsageLimitsBadgeState {
 		creditsText,
 		needsConfiguration,
 		showUsage,
+		showWallet,
+		walletBalanceText,
+		walletDetailText,
 	};
 }
 
@@ -142,7 +162,10 @@ export function UsageLimitsBadge({ onConnect }: UsageLimitsBadgeProps) {
 		creditsText,
 		needsConfiguration,
 		showUsage,
+		showWallet,
+		walletBalanceText,
 	} = useUsageLimitsBadgeState();
+	const { t } = useLocalization();
 
 	if (hidden) {
 		return null;
@@ -153,7 +176,11 @@ export function UsageLimitsBadge({ onConnect }: UsageLimitsBadgeProps) {
 			<button
 				type="button"
 				className="inline-flex items-center rounded-md text-xs overflow-hidden hover:opacity-80"
-				onClick={needsConfiguration || showCredits ? () => window.location.href = '/settings' : onConnect}
+				onClick={needsConfiguration || showCredits
+					? () => window.location.href = '/settings'
+					: showWallet
+						? () => window.location.href = '/pricing'
+						: onConnect}
 			>
 				{/* Loading state */}
 				{loading && (
@@ -170,23 +197,33 @@ export function UsageLimitsBadge({ onConnect }: UsageLimitsBadgeProps) {
 					</div>
 				)}
 
-				{/* Red badge when exhausted and no token */}
-				{!loading && isExhausted && !hasUserToken && (
+				{/* Red badge for an empty platform wallet */}
+				{!loading && isExhausted && showWallet && (
 					<div className="flex items-center px-2 py-1 bg-gradient-to-r from-red-600 to-red-500 text-white border-r border-red-500/30 font-medium">
-						<span className="hidden md:inline">Free limit exhausted</span>
-						<span className="md:hidden">Exhausted</span>
+						<span>{t('walletEmpty')}</span>
+					</div>
+				)}
+
+				{/* Red badge when connected Cloudflare free usage is exhausted */}
+				{!loading && isExhausted && !showWallet && !hasUserToken && (
+					<div className="flex items-center px-2 py-1 bg-gradient-to-r from-red-600 to-red-500 text-white border-r border-red-500/30 font-medium">
+						<span className="hidden md:inline">Cloudflare usage limit reached</span>
+						<span className="md:hidden">Limit reached</span>
 					</div>
 				)}
 
 				{/* Connect button / Credits display - on the RIGHT */}
 				<div className="flex items-center gap-1.5 px-2 py-1 text-white bg-brand rounded-md">
-					{!showCredits && <LucideGlobeLock className="w-3 h-3" />}
+					{!showCredits && !showWallet && <LucideGlobeLock className="w-3 h-3" />}
+					{showWallet && <Wallet className="w-3 h-3" aria-hidden="true" />}
 					{loading ? (
 						<span className="hidden sm:inline text-muted-foreground">Loading...</span>
 					) : needsConfiguration ? (
 						<span className="hidden sm:inline font-medium text-amber-500">Configure AI Gateway</span>
 					) : showCredits ? (
 						<span className="hidden sm:inline font-medium">{creditsText}</span>
+					) : showWallet ? (
+						<span className="hidden sm:inline font-medium">{walletBalanceText}</span>
 					) : (
 						<span>Connect</span>
 					)}

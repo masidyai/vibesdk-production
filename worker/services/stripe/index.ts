@@ -1,12 +1,11 @@
 /**
- * StripeService — Stripe integration for billing.
- * Handles checkout sessions, webhooks, and customer portal.
+ * StripeService — Stripe integration for prepaid wallet top-ups.
  */
 
 export interface StripeCheckoutParams {
     userId: string;
     email: string;
-    plan: 'pro' | 'team' | 'enterprise';
+    amountCents: number;
     successUrl: string;
     cancelUrl: string;
 }
@@ -42,65 +41,60 @@ export class StripeService {
         return res.json() as Promise<Record<string, unknown>>;
     }
 
-    // Price IDs keyed by plan — set via env vars
-    static getPriceId(
-        env: { STRIPE_PRO_PRICE_ID?: string; STRIPE_TEAM_PRICE_ID?: string; STRIPE_ENTERPRISE_PRICE_ID?: string },
-        plan: 'pro' | 'team' | 'enterprise',
-    ): string {
-        switch (plan) {
-            case 'pro': return env.STRIPE_PRO_PRICE_ID ?? '';
-            case 'team': return env.STRIPE_TEAM_PRICE_ID ?? '';
-            case 'enterprise': return env.STRIPE_ENTERPRISE_PRICE_ID ?? '';
-        }
-    }
-
-    async createCheckoutSession(params: StripeCheckoutParams & {
-        priceId: string;
-        stripeCustomerId?: string;
-    }): Promise<{ url: string; sessionId: string }> {
+    async createCheckoutSession(params: StripeCheckoutParams): Promise<{ url: string; sessionId: string }> {
+        const amount = (params.amountCents / 100).toFixed(2);
         const body: Record<string, string> = {
-            mode: 'subscription',
-            'line_items[0][price]': params.priceId,
+            mode: 'payment',
+            'line_items[0][price_data][currency]': 'usd',
+            'line_items[0][price_data][unit_amount]': String(params.amountCents),
+            'line_items[0][price_data][product_data][name]': `Masidy wallet top-up ($${amount})`,
             'line_items[0][quantity]': '1',
             success_url: params.successUrl,
             cancel_url: params.cancelUrl,
-            'subscription_data[metadata][userId]': params.userId,
-            'subscription_data[metadata][plan]': params.plan,
+            client_reference_id: params.userId,
+            'metadata[userId]': params.userId,
+            'metadata[walletAmountCents]': String(params.amountCents),
         };
-        if (params.stripeCustomerId) {
-            body.customer = params.stripeCustomerId;
-        } else {
-            body.customer_email = params.email;
-        }
+        body.customer_email = params.email;
 
         const session = await this.stripeRequest('/checkout/sessions', 'POST', body);
         return { url: session.url as string, sessionId: session.id as string };
     }
 
-    async createPortalSession(customerId: string, returnUrl: string): Promise<{ url: string }> {
-        const session = await this.stripeRequest('/billing_portal/sessions', 'POST', {
-            customer: customerId,
-            return_url: returnUrl,
-        });
-        return { url: session.url as string };
-    }
-
     async constructWebhookEvent(body: string, signature: string): Promise<StripeWebhookEvent> {
-        // Stripe webhook verification (simplified — uses timing-safe comparison)
+        if (!this.webhookSecret) {
+            throw new Error('Stripe webhook secret is not configured');
+        }
+
         const parts = signature.split(',');
-        const ts = parts.find(p => p.startsWith('t='))?.slice(2) ?? '';
-        const v1 = parts.find(p => p.startsWith('v1='))?.slice(3) ?? '';
+        const timestamp = parts.find((part) => part.startsWith('t='))?.slice(2);
+        const signatures = parts
+            .filter((part) => part.startsWith('v1='))
+            .map((part) => part.slice(3))
+            .filter((part) => /^[\da-f]{64}$/i.test(part));
+        const timestampSeconds = Number(timestamp);
+        if (
+            !Number.isSafeInteger(timestampSeconds)
+            || Math.abs(Date.now() / 1000 - timestampSeconds) > 300
+            || signatures.length === 0
+        ) {
+            throw new Error('Invalid or expired Stripe webhook signature');
+        }
 
         const encoder = new TextEncoder();
         const key = await crypto.subtle.importKey(
             'raw', encoder.encode(this.webhookSecret),
             { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
         );
-        const payload = `${ts}.${body}`;
-        const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(payload));
-        const expected = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+        const payload = encoder.encode(`${timestamp}.${body}`);
+        const isValid = await Promise.all(signatures.map((value) => {
+            const signatureBytes = new Uint8Array(
+                value.match(/.{2}/g)?.map((byte) => Number.parseInt(byte, 16)) ?? [],
+            );
+            return crypto.subtle.verify('HMAC', key, signatureBytes, payload);
+        }));
 
-        if (expected !== v1) {
+        if (!isValid.some(Boolean)) {
             throw new Error('Invalid Stripe webhook signature');
         }
 

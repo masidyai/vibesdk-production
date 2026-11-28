@@ -10,6 +10,19 @@ export type { SecretTemplate } from 'worker/types/secretsTemplates';
 // Base API Response Types
 export type { ControllerResponse, ApiResponse } from 'worker/api/controllers/types';
 
+export interface WalletUsageData {
+  balanceUsd: number;
+  spentThisMonthUsd: number;
+  projectSpentUsd?: number;
+  projectBuildTurns?: Array<{
+    turnId: string;
+    spentUsd: number;
+    createdAt: string;
+  }>;
+}
+
+export { WALLET_TOP_UP_AMOUNTS_CENTS } from 'shared/constants/billing';
+
 // Database Types
 export type {
   PaginationInfo,

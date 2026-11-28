@@ -3,7 +3,7 @@
  * Account menu for authenticated users
  */
 
-import { Loader2, LucideGlobeLock } from 'lucide-react';
+import { Loader2, LucideGlobeLock, Wallet } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { cn, Button, DropdownMenu } from '@cloudflare/kumo';
 import { useAuth } from '../../contexts/auth-context';
@@ -15,6 +15,7 @@ import {
 	type UsageLimitsBadgeState,
 } from '../usage-limits-badge';
 import { GearIcon, SignOutIcon, UserIcon } from '@phosphor-icons/react';
+import { useLocalization } from '@/lib/use-localization';
 
 interface AuthButtonProps {
 	className?: string;
@@ -22,11 +23,12 @@ interface AuthButtonProps {
 }
 
 function getLimitsStatusText(limits: UsageLimitsBadgeState) {
-	if (limits.loading) return 'Checking credits...';
+	if (limits.loading) return 'Checking balance...';
 	if (limits.needsConfiguration) return 'Configure AI Gateway';
 	if (limits.showCredits) return limits.creditsText;
+	if (limits.showWallet) return limits.walletBalanceText;
 	if (limits.isExhausted && !limits.hasUserToken)
-		return 'Free limit exhausted';
+		return 'Cloudflare usage limit reached';
 	if (limits.showUsage && !limits.isExhausted) return limits.usageText;
 	return 'Connect Cloudflare';
 }
@@ -37,16 +39,18 @@ function getLimitsDetailText(limits: UsageLimitsBadgeState) {
 	if (limits.showCredits && limits.showUsage && !limits.isExhausted)
 		return limits.usageText;
 	if (limits.showCredits) return 'Connected to AI Gateway';
+	if (limits.showWallet) return limits.walletDetailText;
 	if (limits.isExhausted && !limits.hasUserToken)
-		return 'Connect Cloudflare to continue building';
+		return 'Reconnect the Cloudflare account used for AI';
 	if (limits.showUsage && !limits.isExhausted) return 'Free tier usage';
-	return 'Use your Cloudflare AI Gateway credits';
+	return 'Connect a Cloudflare AI Gateway to use your own balance';
 }
 
 export function AuthButton({ className, display = 'icon' }: AuthButtonProps) {
 	const { user, isAuthenticated, isLoading, logout } = useAuth();
 
 	const navigate = useNavigate();
+	const { t } = useLocalization();
 	const usageLimits = useUsageLimitsBadgeState();
 	const showLimitsState = !usageLimits.hidden;
 	const limitsStatusText = getLimitsStatusText(usageLimits);
@@ -54,7 +58,7 @@ export function AuthButton({ className, display = 'icon' }: AuthButtonProps) {
 	const limitsStatusClassName = cn(
 		'text-kumo-subtle',
 		usageLimits.needsConfiguration && 'text-amber-500',
-		usageLimits.isExhausted && !usageLimits.hasUserToken && 'text-red-500',
+		usageLimits.isExhausted && (usageLimits.showWallet || !usageLimits.hasUserToken) && 'text-red-500',
 	);
 
 	if (isLoading) {
@@ -183,6 +187,16 @@ export function AuthButton({ className, display = 'icon' }: AuthButtonProps) {
 								icon={LucideGlobeLock}
 							>
 								Manage AI Gateway
+							</DropdownMenu.Item>
+						)}
+					{showLimitsState &&
+						!usageLimits.loading &&
+						usageLimits.showWallet && (
+							<DropdownMenu.Item
+								onClick={() => navigate('/pricing')}
+								icon={Wallet}
+							>
+								{t('walletManage')}
 							</DropdownMenu.Item>
 						)}
 					<DropdownMenu.Item

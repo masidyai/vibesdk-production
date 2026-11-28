@@ -38,7 +38,7 @@ export function LimitsProvider({ children }: LimitsProviderProps) {
 
 	const query = useQuery({
 		queryKey: queryKeys.account.limits.usage(user?.id),
-		queryFn: fetchLimitsUsage,
+		queryFn: () => fetchLimitsUsage(),
 		enabled,
 	});
 

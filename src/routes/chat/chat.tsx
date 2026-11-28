@@ -80,6 +80,7 @@ import {
 import { mergeFiles } from '@/utils/file-helpers';
 import { ChatModals } from './components/chat-modals';
 import { MainContentPanel } from './components/main-content-panel';
+import { BuildSuccessWalletCard } from './components/build-success-wallet-card';
 import { ChatInput } from './components/chat-input';
 import { ClarifyingQuestionsPopup } from './components/clarifying-questions-popup';
 import { useLimitsContext } from '@/contexts/limits-context';
@@ -220,6 +221,7 @@ function ChatSession() {
 		sendUserMessage,
 		blueprint,
 		previewUrl,
+		buildCompleted,
 		clearEdit,
 		projectStages,
 		phaseTimeline,
@@ -1358,6 +1360,10 @@ function ChatSession() {
 											/>
 										);
 									})}
+
+								{buildCompleted && (
+									<BuildSuccessWalletCard appId={chatId} />
+								)}
 							</div>
 						</div>
 
@@ -1481,7 +1487,8 @@ function ChatSession() {
 				{(() => {
 					if (
 						backendErrorDialog.isOpen &&
-						backendErrorDialog.errorCode === 'USAGE_LIMIT_EXCEEDED'
+						(backendErrorDialog.errorCode === 'USAGE_LIMIT_EXCEEDED'
+							|| backendErrorDialog.errorCode === 'INSUFFICIENT_WALLET_BALANCE')
 					) {
 						const limitCheckResult = getBackendLimitDialog(
 							limitsData,
@@ -1490,6 +1497,7 @@ function ChatSession() {
 								window.location.href = '/settings';
 							},
 							() => setBackendErrorDialog({ isOpen: false }),
+							backendErrorDialog.errorCode,
 						);
 
 						return limitCheckResult.dialogComponent || null;

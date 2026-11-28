@@ -25,7 +25,6 @@ import { FastCodeFixerOperation } from '../../operations/PostPhaseCodeFixer';
 import { looksLikeCommand, validateAndCleanBootstrapCommands } from '../../utils/common';
 import { customizeTemplateFiles, generateBootstrapScript } from '../../utils/templateCustomizer';
 import { AppService } from '../../../database';
-import { UsageService } from '../../../database/services/UsageService';
 import { RateLimitExceededError } from 'shared/types/errors';
 import { ImageAttachment, type ProcessedImageAttachment } from '../../../types/image-attachment';
 import { OperationOptions } from '../../operations/common';
@@ -78,6 +77,8 @@ export abstract class BaseCodingBehavior<TState extends BaseProjectState>
     // In-memory storage for user-uploaded images (not persisted in DO state)
     protected pendingUserImages: ProcessedImageAttachment[] = []
     protected generationPromise: Promise<void> | null = null;
+    protected billingTurnId: string | null = null;
+    protected previewDeploymentCompleted = false;
     protected currentAbortController?: AbortController;
     protected deepDebugPromise: Promise<{ transcript: string } | { error: string }> | null = null;
     protected deepDebugConversationId: string | null = null;
@@ -352,6 +353,7 @@ export abstract class BaseCodingBehavior<TState extends BaseProjectState>
 
         return {
             metadata: this.state.metadata,
+            billingTurnId: this.billingTurnId ?? (this.billingTurnId = crypto.randomUUID()),
             enableFastSmartCodeFix: false,  // TODO: Do we want to enable it via some config?
             enableRealtimeCodeFix: false,   // TODO: Do we want to enable it via some config?
             abortSignal: controller.signal,
@@ -447,6 +449,8 @@ export abstract class BaseCodingBehavior<TState extends BaseProjectState>
             this.logger.info("Code generation already in progress");
             return;
         }
+        this.billingTurnId ??= crypto.randomUUID();
+        this.previewDeploymentCompleted = false;
         this.generationPromise = this.buildWrapper();
         await this.generationPromise;
     }
@@ -472,13 +476,8 @@ export abstract class BaseCodingBehavior<TState extends BaseProjectState>
         this.logger.info('Starting code generation', {
             totalFiles: this.getTotalFiles()
         });
-        // Track build count for usage dashboard (best-effort, never blocks generation)
-        const stateAny = this.state as { userId?: string };
-        if (stateAny.userId) {
-            new UsageService(this.env).incrementBuildCount(stateAny.userId).catch(() => null);
-        }
-        await this.ensureTemplateDetails();
         try {
+            await this.ensureTemplateDetails();
             await this.build();
         } catch (error) {
             if (error instanceof RateLimitExceededError) {
@@ -499,10 +498,17 @@ export abstract class BaseCodingBehavior<TState extends BaseProjectState>
                 }
             );
             this.generationPromise = null;
+            this.billingTurnId = null;
+            const buildCompleted = this.previewDeploymentCompleted;
             this.broadcast(WebSocketMessageResponses.GENERATION_COMPLETE, {
                 message: "Code generation and review process completed.",
                 instanceId: this.state.sandboxInstanceId,
             });
+            this.broadcast(WebSocketMessageResponses.USAGE_UPDATED, {
+                message: 'Wallet usage updated',
+                ...(buildCompleted ? { buildCompleted: true } : {}),
+            });
+            this.previewDeploymentCompleted = false;
         }
     }
     
@@ -1198,8 +1204,12 @@ export abstract class BaseCodingBehavior<TState extends BaseProjectState>
             const result: PreviewType = {
                 previewURL: await this.getBrowserPreviewURL()
             }
+            this.previewDeploymentCompleted = true;
             this.logger.info('Deployed to browser native sandbox');
             this.broadcast(WebSocketMessageResponses.DEPLOYMENT_COMPLETED, result);
+            this.broadcast(WebSocketMessageResponses.USAGE_UPDATED, {
+                message: 'Wallet usage updated',
+            });
             return result;
         }
             
@@ -1217,7 +1227,11 @@ export abstract class BaseCodingBehavior<TState extends BaseProjectState>
                     this.broadcast(WebSocketMessageResponses.DEPLOYMENT_STARTED, data);
                 },
                 onCompleted: (data) => {
+                    this.previewDeploymentCompleted = true;
                     this.broadcast(WebSocketMessageResponses.DEPLOYMENT_COMPLETED, data);
+                    this.broadcast(WebSocketMessageResponses.USAGE_UPDATED, {
+                        message: 'Wallet usage updated',
+                    });
                 },
                 onError: (data) => {
                     this.broadcast(WebSocketMessageResponses.DEPLOYMENT_FAILED, data);
@@ -1675,6 +1689,9 @@ export abstract class BaseCodingBehavior<TState extends BaseProjectState>
      * Processes user messages and updates pendingUserInputs state
      */
     async handleUserInput(userMessage: string, images?: ImageAttachment[]): Promise<void> {
+        if (!this.isCodeGenerating()) {
+            this.billingTurnId = crypto.randomUUID();
+        }
         try {
             this.logger.info('Processing user input message', { 
                 messageLength: userMessage.length,
