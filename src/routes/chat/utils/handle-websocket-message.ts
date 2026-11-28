@@ -944,7 +944,11 @@ export function createWebSocketMessageHandler(deps: HandleMessageDeps) {
                 setDeploymentError('');
                 setIsRedeployReady(false);
 
-                sendMessage(createAIMessage('cloudflare_deployment_completed', `Your project has been permanently deployed to Cloudflare Workers: ${message.deploymentUrl}`));
+                const isFallbackDeploy = typeof message.message === 'string' && message.message.startsWith('Deployed last working version');
+                const deploySummary = isFallbackDeploy
+                    ? `${message.message}\n\nLive URL: ${message.deploymentUrl}`
+                    : `Your project has been permanently deployed to Cloudflare Workers: ${message.deploymentUrl}`;
+                sendMessage(createAIMessage('cloudflare_deployment_completed', deploySummary));
 
                 onDebugMessage?.('info',
                     'Deployment Completed - Redeploy Reset',

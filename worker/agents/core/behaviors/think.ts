@@ -368,7 +368,7 @@ export class ThinkCodingBehavior
 			'',
 			'## Deploy & verify workflow (VibeSDK-specific)',
 			'This app is previewed on Cloudflare Workers via SpaceDO — there is no shell. In a building turn, do NOT end after only writing files:',
-			'1. EARLY PREVIEW FIRST: Always create a runnable entry point (such as `src/index.ts` or `public/index.html`) and call `deploy_space` EARLY in your build process, before writing dozens of deep sub-modules. The user MUST see a running UI as early as possible.',
+			'1. EARLY PREVIEW FIRST (CRITICAL): In your VERY FIRST batch of file writes, whenever you create `wrangler.json` (or `wrangler.toml`), you MUST ALSO create its declared `main` entry point (e.g., `src/index.ts`) and `public/index.html` with a working, styled UI in that exact same first step — BEFORE writing database migrations, core libraries, or secondary workers — and call `deploy_space` immediately so a live preview exists from step 1. Never leave `wrangler.json` pointing to a `main` file that does not exist yet.',
 			'2. When your step budget or turn is drawing to a close, your priority MUST be calling `deploy_space` so the user can inspect the preview rather than leaving the app unbundled.',
 			'3. Fix deploy, runtime, or styling problems and repeat until the deploy succeeds and checks pass, or clearly report the specific blocker.',
 			'Finish with a concise summary of what was implemented and what verification actually succeeded; never claim an unperformed or blocked check passed.',
@@ -1082,8 +1082,11 @@ export class ThinkCodingBehavior
 			});
 			await new AppService(this.env).updateDeploymentId(instanceId, result.deploymentId);
 			this.setState({ ...this.state, cloudflareDeploymentUrl: result.deploymentUrl });
+			const completionMsg = bundle.fallbackFromError
+				? `Deployed last working version (${bundle.commitHash.slice(0, 7)}) because the latest workspace changes had a build error: ${bundle.fallbackFromError}`
+				: 'Successfully deployed to your Cloudflare account';
 			this.broadcast(WebSocketMessageResponses.CLOUDFLARE_DEPLOYMENT_COMPLETED, {
-				message: 'Successfully deployed to your Cloudflare account',
+				message: completionMsg,
 				instanceId,
 				deploymentUrl: result.deploymentUrl,
 				workersUrl: result.deploymentUrl,
@@ -1149,8 +1152,11 @@ export class ThinkCodingBehavior
 				visibility: 'public',
 			});
 			this.setState({ ...this.state, cloudflareDeploymentUrl: result.deploymentUrl });
+			const completionMsg = bundle.fallbackFromError
+				? `Deployed last working version (${bundle.commitHash.slice(0, 7)}) because the latest workspace changes had a build error: ${bundle.fallbackFromError}`
+				: 'Successfully deployed to Cloudflare Workers';
 			this.broadcast(WebSocketMessageResponses.CLOUDFLARE_DEPLOYMENT_COMPLETED, {
-				message: 'Successfully deployed to Cloudflare Workers',
+				message: completionMsg,
 				instanceId,
 				deploymentUrl: result.deploymentUrl,
 				workersUrl: result.deploymentUrl,

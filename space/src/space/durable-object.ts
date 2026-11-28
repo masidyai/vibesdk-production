@@ -4,6 +4,7 @@ import { type Git, type GitLogEntry, type GitStatusEntry } from "@cloudflare/she
 import type { Env } from "../env"
 import {
   buildBranchDeployment,
+  getLastDeploymentBundle,
   handleDeployCommand,
   type BranchDeploymentBundle,
   type DeployContext,
@@ -590,14 +591,23 @@ export class SpaceDO extends DurableObject<Env> {
   async getDeploymentBundle(branch: string): Promise<BranchDeploymentBundle> {
     await this.ensureInit()
     await this.materializeAll()
-    return buildBranchDeployment(
-      {
-        sql: this.ctx.storage.sql,
-        git: this.git,
-        fs: this.fs,
-      },
-      branch,
-    )
+    const ctx: DeployContext = {
+      sql: this.ctx.storage.sql,
+      git: this.git,
+      fs: this.fs,
+    }
+    try {
+      return await buildBranchDeployment(ctx, branch)
+    } catch (error) {
+      const lastWorking = getLastDeploymentBundle(ctx, branch)
+      if (lastWorking) {
+        return {
+          ...lastWorking,
+          fallbackFromError: error instanceof Error ? error.message : String(error),
+        }
+      }
+      throw error
+    }
   }
 
   async undeploy(branch: string): Promise<unknown> {

@@ -52,6 +52,7 @@ export interface BranchDeploymentBundle {
 		not_found_handling?: 'single-page-application' | '404-page' | 'none';
 	};
 	compatibilityDate: string;
+	fallbackFromError?: string;
 }
 
 // ── Env shape (minimum). The host worker's Env satisfies this. ─────────────

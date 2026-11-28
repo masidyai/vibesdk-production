@@ -28,6 +28,7 @@ export interface BranchDeploymentBundle {
   assets: Record<string, string>
   assetConfig: AssetConfig | undefined
   compatibilityDate: string
+  fallbackFromError?: string
 }
 
 export async function handleDeployCommand(
@@ -289,6 +290,32 @@ async function getDeployment(
     has_assets: Object.keys(assets).length > 0,
     deployed_at: new Date(r.deployed_at as number).toISOString(),
   })
+}
+
+export function getLastDeploymentBundle(
+  ctx: DeployContext,
+  branch: string
+): BranchDeploymentBundle | null {
+  const row = ctx.sql
+    .exec(
+      "SELECT branch, commit_hash, main_module, modules, assets, asset_config FROM deployments WHERE branch = ?",
+      branch
+    )
+    .toArray()
+
+  if (row.length === 0) return null
+
+  const r = row[0]
+  const rawAssetConfig = JSON.parse((r.asset_config as string) || "{}") as AssetConfig
+  return {
+    branch: r.branch as string,
+    commitHash: r.commit_hash as string,
+    mainModule: r.main_module as string,
+    modules: JSON.parse(r.modules as string) as Record<string, string | Record<string, unknown>>,
+    assets: JSON.parse((r.assets as string) || "{}") as Record<string, string>,
+    assetConfig: Object.keys(rawAssetConfig).length > 0 ? rawAssetConfig : undefined,
+    compatibilityDate: "2025-04-01",
+  }
 }
 
 // ─── List deployments ───────────────────────────────────────────────────────
