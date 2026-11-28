@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { SUPPORTED_IMAGE_MIME_TYPES } from '@/api-types';
-import { transcribeAudioBlob } from './use-voice-input';
+import { apiClient } from '@/lib/api-client';
 
 export interface TextFileAttachment {
 	id: string;
@@ -12,10 +12,19 @@ export interface TextFileAttachment {
 	kind: 'code' | 'audio-transcript';
 }
 
-const SKIP_DIRS = ['node_modules/', '.git/', 'dist/', '.next/', '.wrangler/', 'build/'];
-const MAX_FILES = 20;
-const MAX_FILE_BYTES = 150_000;
-const MAX_TOTAL_CHARS = 60_000;
+const SKIP_DIRS = ['node_modules/', '.git/', 'dist/', '.next/', '.wrangler/', 'build/', '.cache/'];
+const SKIP_FILES = new Set([
+	'bun.lock',
+	'bun.lockb',
+	'package-lock.json',
+	'yarn.lock',
+	'pnpm-lock.yaml',
+	'.DS_Store',
+	'Thumbs.db',
+]);
+const MAX_FILES = 200;
+const MAX_FILE_BYTES = 250_000;
+const MAX_TOTAL_CHARS = 400_000;
 
 const TEXT_EXTENSIONS = new Set([
 	'ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'json', 'html', 'htm', 'css', 'scss',
@@ -65,6 +74,7 @@ export function useFileAttachments(onImagesDetected?: (files: File[]) => void) {
 		for (const f of rawFiles) {
 			const relPath = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
 			if (SKIP_DIRS.some((dir) => relPath.includes(dir))) continue;
+			if (SKIP_FILES.has(f.name) || /\.map$|\.min\.(js|css)$/i.test(f.name)) continue;
 			if (isImageFile(f)) {
 				images.push(f);
 			} else {
@@ -86,7 +96,7 @@ export function useFileAttachments(onImagesDetected?: (files: File[]) => void) {
 				const relPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
 				if (isAudioFile(file)) {
 					try {
-						const transcript = await transcribeAudioBlob(file, file.name);
+						const transcript = await apiClient.transcribeAudio(file, file.name);
 						if (transcript) {
 							nextItems.push({
 								id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -104,17 +114,12 @@ export function useFileAttachments(onImagesDetected?: (files: File[]) => void) {
 				}
 
 				if (!isTextFile(file) && file.size > MAX_FILE_BYTES) {
-					toast.info(`Skipped binary/large file: ${relPath}`);
 					continue;
-				}
-
-				if (file.size > MAX_FILE_BYTES) {
-					toast.info(`Truncated large file: ${relPath}`);
 				}
 
 				const text = await file.slice(0, MAX_FILE_BYTES).text();
 				if (totalChars + text.length > MAX_TOTAL_CHARS) {
-					toast.info('Attachment context limit reached; remaining files skipped.');
+					toast.info(`Attached ${nextItems.length} files (context limit reached for remaining files).`);
 					break;
 				}
 				totalChars += text.length;

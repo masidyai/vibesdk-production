@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Unified API Client - Premium quality abstraction for all worker API calls
  * Provides type-safe methods for all endpoints with proper error handling
  * Features 401 response interception to trigger authentication modals
@@ -1424,6 +1424,24 @@ class ApiClient {
 			method: 'POST',
 			body: JSON.stringify({ amountCents }),
 		});
+	}
+
+	async transcribeAudio(blob: Blob, filename = 'voice.webm'): Promise<string> {
+		await this.ensureCsrfToken('POST');
+		const authHeaders = await this.getAuthHeaders();
+		const formData = new FormData();
+		formData.append('audio', new File([blob], filename, { type: blob.type || 'audio/webm' }));
+		const res = await fetch(`${this.baseUrl}/api/ai/transcribe`, {
+			method: 'POST',
+			headers: authHeaders,
+			credentials: 'include',
+			body: formData,
+		});
+		const json = (await res.json().catch(() => null)) as { success?: boolean; data?: { text?: string }; error?: string } | null;
+		if (!res.ok || !json?.success) {
+			throw new Error(json?.error || `Transcription failed (${res.status})`);
+		}
+		return json.data?.text ?? '';
 	}
 
 	async confirmCheckoutSession(sessionId: string): Promise<ApiResponse<{ credited: boolean; amountCents?: number }>> {

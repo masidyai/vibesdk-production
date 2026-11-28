@@ -147,12 +147,8 @@ export function PromptBox({
 	);
 
 	const { isRecording, isTranscribing, toggleRecording } = useVoiceInput(
-		(transcript) => {
-			const next = value.trim()
-				? `${value.trimEnd()} ${transcript}`
-				: transcript;
-			onChange(next);
-		},
+		value,
+		onChange,
 	);
 
 	const resolvedPlaceholder = animatedPlaceholder

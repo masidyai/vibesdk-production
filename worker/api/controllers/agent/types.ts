@@ -4,7 +4,7 @@ import type { BehaviorType, ProjectType } from '../../../agents/core/types';
 import type { CredentialsPayload } from '../../../agents/inferutils/config.types';
 import type { ModelTier } from '../../../../shared/constants/model-tiers';
 
-export const MAX_AGENT_QUERY_LENGTH = 100_000;
+export const MAX_AGENT_QUERY_LENGTH = 500_000;
 
 export interface CodeGenArgs {
     query: string;

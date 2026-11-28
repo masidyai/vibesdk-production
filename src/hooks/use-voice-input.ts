@@ -1,28 +1,65 @@
 import { useCallback, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { apiClient } from '@/lib/api-client';
 
-export async function transcribeAudioBlob(blob: Blob, filename = 'voice.webm'): Promise<string> {
-	const formData = new FormData();
-	formData.append('audio', new File([blob], filename, { type: blob.type || 'audio/webm' }));
-	const res = await fetch('/api/ai/transcribe', {
-		method: 'POST',
-		credentials: 'include',
-		body: formData,
-	});
-	const json = (await res.json()) as { success?: boolean; data?: { text?: string }; error?: string };
-	if (!res.ok || !json.success) {
-		throw new Error(json.error || 'Voice transcription failed');
-	}
-	return json.data?.text ?? '';
+interface SpeechRecognitionAlternativeLike {
+	transcript: string;
 }
 
-export function useVoiceInput(onTranscript: (text: string) => void) {
+interface SpeechRecognitionResultLike {
+	isFinal: boolean;
+	0: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+	resultIndex: number;
+	results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionLike {
+	continuous: boolean;
+	interimResults: boolean;
+	lang: string;
+	onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+	onerror: ((event: { error?: string }) => void) | null;
+	onend: (() => void) | null;
+	start: () => void;
+	stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+	if (typeof window === 'undefined') return null;
+	const w = window as unknown as {
+		SpeechRecognition?: SpeechRecognitionCtor;
+		webkitSpeechRecognition?: SpeechRecognitionCtor;
+	};
+	return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+export function useVoiceInput(
+	currentValue: string,
+	onValueChange: (nextValue: string) => void,
+) {
 	const [isRecording, setIsRecording] = useState(false);
 	const [isTranscribing, setIsTranscribing] = useState(false);
 	const recorderRef = useRef<MediaRecorder | null>(null);
+	const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 	const chunksRef = useRef<Blob[]>([]);
+	const baseTextRef = useRef('');
+	const latestValueRef = useRef(currentValue);
+	latestValueRef.current = currentValue;
 
 	const stopRecording = useCallback(() => {
+		if (recognitionRef.current) {
+			try {
+				recognitionRef.current.stop();
+			} catch {
+				// Ignore stop errors
+			}
+			recognitionRef.current = null;
+		}
 		const recorder = recorderRef.current;
 		if (recorder && recorder.state !== 'inactive') {
 			recorder.stop();
@@ -30,7 +67,7 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
 		setIsRecording(false);
 	}, []);
 
-	const startRecording = useCallback(async () => {
+	const startWhisperFallback = useCallback(async () => {
 		if (!navigator.mediaDevices?.getUserMedia) {
 			toast.error('Microphone access is not supported in this browser.');
 			return;
@@ -54,13 +91,14 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
 				stream.getTracks().forEach((t) => t.stop());
 				const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
 				chunksRef.current = [];
-				if (blob.size < 500) return;
+				if (blob.size < 400) return;
 
 				setIsTranscribing(true);
 				try {
-					const text = await transcribeAudioBlob(blob);
+					const text = await apiClient.transcribeAudio(blob);
 					if (text) {
-						onTranscript(text);
+						const base = latestValueRef.current.trim();
+						onValueChange(base ? `${base} ${text}` : text);
 					} else {
 						toast.info('No speech detected.');
 					}
@@ -77,7 +115,67 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
 		} catch {
 			toast.error('Microphone permission denied.');
 		}
-	}, [onTranscript]);
+	}, [onValueChange]);
+
+	const startRecording = useCallback(async () => {
+		const SpeechCtor = getSpeechRecognitionCtor();
+		if (!SpeechCtor) {
+			await startWhisperFallback();
+			return;
+		}
+
+		try {
+			const recognition = new SpeechCtor();
+			recognition.continuous = true;
+			recognition.interimResults = true;
+			recognition.lang = navigator.language || 'en-US';
+			baseTextRef.current = latestValueRef.current.trim();
+
+			let finalTranscript = '';
+
+			recognition.onresult = (event) => {
+				let interim = '';
+				for (let i = event.resultIndex; i < event.results.length; i++) {
+					const result = event.results[i];
+					const piece = result[0]?.transcript ?? '';
+					if (result.isFinal) {
+						finalTranscript += piece;
+					} else {
+						interim += piece;
+					}
+				}
+				const spoken = `${finalTranscript}${interim}`.trim();
+				const base = baseTextRef.current;
+				onValueChange(base ? (spoken ? `${base} ${spoken}` : base) : spoken);
+			};
+
+			recognition.onerror = (event) => {
+				const err = event.error || '';
+				if (err === 'not-allowed' || err === 'service-not-allowed') {
+					toast.error('Microphone permission denied.');
+					setIsRecording(false);
+					recognitionRef.current = null;
+					return;
+				}
+				if (err === 'network' || err === 'audio-capture') {
+					recognitionRef.current = null;
+					setIsRecording(false);
+					void startWhisperFallback();
+				}
+			};
+
+			recognition.onend = () => {
+				setIsRecording(false);
+				recognitionRef.current = null;
+			};
+
+			recognitionRef.current = recognition;
+			recognition.start();
+			setIsRecording(true);
+		} catch {
+			await startWhisperFallback();
+		}
+	}, [onValueChange, startWhisperFallback]);
 
 	const toggleRecording = useCallback(() => {
 		if (isRecording) {
