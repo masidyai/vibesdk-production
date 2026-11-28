@@ -551,6 +551,13 @@ export class ThinkAgent extends Think<Env> {
 				{ creditCost: THINK_MODEL_CONFIG.creditCost, throwOnExceeded: false },
 			);
 		}
+		if (ctx.stepNumber === this.maxSteps - 2) {
+			// On the penultimate step, warn the model and restrict tools to deployment/finalization
+			return {
+				activeTools: ['deploy_space', 'commit'],
+				messages: [...ctx.messages, { role: 'user', content: PROMPT_MAX_STEPS }],
+			};
+		}
 		if (ctx.stepNumber >= this.maxSteps - 1) {
 			return {
 				activeTools: [],
