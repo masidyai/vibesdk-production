@@ -21,7 +21,7 @@ export interface AIModelConfig {
     directOverride?: boolean;
 }
 
-// Pricing Baseline: GPT-5 Mini ($0.25/1M Input) = 1.0 Credit
+// Input-price quota baseline: GPT-5 Mini ($0.25/1M tokens) = 1.0 credit.
 const MODELS_MASTER = {
     DISABLED: {
         id: 'disabled',
@@ -339,7 +339,7 @@ const MODELS_MASTER = {
         },
     },
 
-    // --- Cloudflare Workers AI (FREE - no external keys needed) ---
+    // --- Cloudflare Workers AI (no external keys; pricing depends on model/account) ---
     WORKERS_AI_LLAMA_70B: {
         id: 'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
         config: {
@@ -361,23 +361,25 @@ const MODELS_MASTER = {
         },
     },
     WORKERS_AI_DEEPSEEK_R1: {
-        id: 'workers-ai/@cf/deepseek-ai/deepseek-r1-distill-qwen-32b',
+        id: 'workers-ai/@cf/deepseek-ai/deepseek-v4.1-flash-1017',
         config: {
-            name: 'DeepSeek R1 32B',
+            name: 'DeepSeek V4.1 Flash',
             size: ModelSize.REGULAR,
             provider: 'workers-ai' as const,
-            creditCost: 0,
-            contextSize: 32000,
+            // $0.30/M input tokens at 4 credits/$1.
+            creditCost: 1.2,
+            contextSize: 1_048_576,
         },
     },
     WORKERS_AI_LLAMA_8B: {
-        id: 'workers-ai/@cf/meta/llama-3.1-8b-instruct-fp8',
+        id: 'workers-ai/@cf/google/gemma-4-26b-a4b-it',
         config: {
-            name: 'Llama 3.1 8B',
+            name: 'Gemma 4 26B A4B IT',
             size: ModelSize.LITE,
             provider: 'workers-ai' as const,
-            creditCost: 0,
-            contextSize: 128000,
+            // $0.10/M input tokens at 4 credits/$1.
+            creditCost: 0.4,
+            contextSize: 256000,
         },
     },
     WORKERS_AI_VISION: {
@@ -391,23 +393,25 @@ const MODELS_MASTER = {
         },
     },
     WORKERS_AI_KIMI_CODE: {
-        id: 'workers-ai/@cf/moonshotai/kimi-k2.7-code',
+        id: 'workers-ai/@cf/zai-org/glm-5.3',
         config: {
-            name: 'Kimi K2.7 Code',
+            name: 'GLM 5.3',
             size: ModelSize.REGULAR,
             provider: 'workers-ai' as const,
-            creditCost: 0,
-            contextSize: 128000,
+            // $1.40/M input tokens at 4 credits/$1.
+            creditCost: 5.6,
+            contextSize: 1048576,
         },
     },
     WORKERS_AI_DEEPSEEK_FLASH: {
-        id: 'workers-ai/@cf/deepseek-ai/deepseek-v4-flash-0731',
+        id: 'workers-ai/@cf/deepseek-ai/deepseek-v4.1-flash-1017',
         config: {
-            name: 'DeepSeek V4 Flash',
+            name: 'DeepSeek V4.1 Flash',
             size: ModelSize.REGULAR,
             provider: 'workers-ai' as const,
-            creditCost: 0,
-            contextSize: 128000,
+            // $0.30/M input tokens at 4 credits/$1.
+            creditCost: 1.2,
+            contextSize: 1_048_576,
         },
     },
 
@@ -508,6 +512,7 @@ export type InferenceRuntimeOverrides = {
  */
 export interface InferenceContext {
     metadata: InferenceMetadata;
+    billingTurnId?: string;
     enableRealtimeCodeFix: boolean;
     enableFastSmartCodeFix: boolean;
     abortSignal?: AbortSignal;

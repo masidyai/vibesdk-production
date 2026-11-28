@@ -14,6 +14,7 @@ import PROMPT_GPT from './prompts/gpt.txt?raw';
 import PROMPT_KIMI from './prompts/kimi.txt?raw';
 import PROMPT_CODEX from './prompts/codex.txt?raw';
 import PROMPT_TRINITY from './prompts/trinity.txt?raw';
+import { selectThinkPromptFamily } from './prompt-family';
 // Injected as a final user message when the step budget is exhausted, to
 // force a tool-free wrap-up (see max-steps.txt).
 import PROMPT_MAX_STEPS from './prompts/max-steps.txt?raw';
@@ -36,15 +37,14 @@ export {
  * (e.g. `google-ai-studio/gemini-3-flash-preview`).
  */
 export function selectSystemPrompt(modelId: string): string {
-	const id = modelId.toLowerCase();
-	if (id.includes('gpt-4') || id.includes('o1') || id.includes('o3')) return PROMPT_BEAST;
-	if (id.includes('gpt')) {
-		if (id.includes('codex')) return PROMPT_CODEX;
-		return PROMPT_GPT;
+	switch (selectThinkPromptFamily(modelId)) {
+		case 'beast': return PROMPT_BEAST;
+		case 'codex': return PROMPT_CODEX;
+		case 'gpt': return PROMPT_GPT;
+		case 'gemini': return PROMPT_GEMINI;
+		case 'anthropic': return PROMPT_ANTHROPIC;
+		case 'trinity': return PROMPT_TRINITY;
+		case 'code-generation': return PROMPT_KIMI;
+		case 'default': return PROMPT_DEFAULT;
 	}
-	if (id.includes('gemini-') || id.includes('gemini/')) return PROMPT_GEMINI;
-	if (id.includes('claude')) return PROMPT_ANTHROPIC;
-	if (id.includes('trinity')) return PROMPT_TRINITY;
-	if (id.includes('kimi')) return PROMPT_KIMI;
-	return PROMPT_DEFAULT;
 }
