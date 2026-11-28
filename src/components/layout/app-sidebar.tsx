@@ -30,6 +30,8 @@ import { useLimitsContext } from '@/contexts/limits-context';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { startCloudflareConnect } from '@/lib/cloudflare-connect';
 import { useLocalization } from '@/lib/use-localization';
+import { usePwaInstall } from '@/hooks/use-pwa-install';
+import { Download } from 'lucide-react';
 
 interface App {
 	id: string;
@@ -174,6 +176,7 @@ function AppMenuItem({
 export function AppSidebar() {
 	const { t } = useLocalization();
 	const { user } = useAuth();
+	const { canInstall, showIosGuide, setShowIosGuide, promptInstall } = usePwaInstall();
 	const navigate = useNavigate();
 	const { pathname } = useLocation();
 	const [searchQuery, setSearchQuery] = React.useState('');
@@ -630,6 +633,39 @@ export function AppSidebar() {
 								</span>
 							) : null}
 						</OrangeButton>
+					)}
+					{canInstall && (
+						<Button
+							variant="secondary"
+							size="sm"
+							onClick={() => void promptInstall()}
+							aria-label="Install Masidy app"
+							title="Install Masidy on your device"
+							className={cn(
+								isCollapsed
+									? 'size-8 shrink-0 self-center px-0'
+									: 'h-8 w-full justify-start gap-2 text-xs',
+							)}
+						>
+							<Download className="size-3.5 shrink-0" />
+							{!isCollapsed && <span>Install App</span>}
+						</Button>
+					)}
+					{showIosGuide && !isCollapsed && (
+						<div className="rounded-lg border border-kumo-line bg-kumo-elevated p-2.5 text-[11px] text-kumo-subtle leading-relaxed">
+							<div className="flex items-center justify-between font-medium text-kumo-default mb-1">
+								<span>Install on iPhone / iPad</span>
+								<button
+									type="button"
+									className="text-kumo-subtle hover:text-kumo-default"
+									onClick={() => setShowIosGuide(false)}
+									aria-label="Close install guide"
+								>
+									✕
+								</button>
+							</div>
+							<p>Tap <strong>Share</strong> in Safari, then choose <strong>Add to Home Screen</strong>.</p>
+						</div>
 					)}
 					{wallet && !isCollapsed && (
 						<div className="flex items-center justify-between text-xs text-kumo-subtle px-1">
