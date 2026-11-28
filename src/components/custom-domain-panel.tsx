@@ -2,7 +2,7 @@
  * CustomDomainPanel — shown on app detail page for the app owner.
  * Lets them add, verify, and remove custom domains.
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { LayerCard, Button, Input } from '@cloudflare/kumo';
 import { Globe, Check, RefreshCw, Trash2, Plus } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
@@ -35,7 +35,7 @@ export function CustomDomainPanel({ appId }: Props) {
     const [instructions, setInstructions] = useState<Instructions | null>(null);
     const { copy, copied } = useCopyToClipboard();
 
-    const load = async () => {
+    const load = useCallback(async () => {
         setLoading(true);
         try {
             const res = await apiClient.getAppDomains(appId);
@@ -45,9 +45,9 @@ export function CustomDomainPanel({ appId }: Props) {
         } finally {
             setLoading(false);
         }
-    };
+    }, [appId]);
 
-    useEffect(() => { void load(); }, [appId]);
+    useEffect(() => { void load(); }, [load]);
 
     const handleAdd = async () => {
         if (!newDomain.trim() || adding) return;
