@@ -55,7 +55,9 @@ export class StripeService {
             'metadata[userId]': params.userId,
             'metadata[walletAmountCents]': String(params.amountCents),
         };
-        body.customer_email = params.email;
+        if (params.email) {
+            body.customer_email = params.email;
+        }
 
         const session = await this.stripeRequest('/checkout/sessions', 'POST', body);
         return { url: session.url as string, sessionId: session.id as string };

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, cn } from '@cloudflare/kumo';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { apiClient } from '@/lib/api-client';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/auth-context';
@@ -12,8 +12,22 @@ import { WALLET_TOP_UP_AMOUNTS_CENTS } from '@/api-types';
 export default function PricingPage() {
 	const { user } = useAuth();
 	const navigate = useNavigate();
+	const [searchParams, setSearchParams] = useSearchParams();
 	const [loadingAmount, setLoadingAmount] = useState<number | null>(null);
 	const { t, locale } = useLocalization();
+
+	useEffect(() => {
+		const walletStatus = searchParams.get('wallet');
+		if (!walletStatus) return;
+
+		if (walletStatus === 'cancelled') {
+			toast.info(t('walletTopUpCancelled'));
+		}
+
+		const next = new URLSearchParams(searchParams);
+		next.delete('wallet');
+		setSearchParams(next, { replace: true });
+	}, [searchParams, setSearchParams, t]);
 
 	const handleTopUp = async (amountCents: number) => {
 		if (!user) {

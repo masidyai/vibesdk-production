@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
 	useMutation,
@@ -116,6 +116,22 @@ export default function SettingsPage() {
 		next.delete('accounts');
 		setSearchParams(next, { replace: true });
 	}, [searchParams, setSearchParams, t]);
+
+	useEffect(() => {
+		const walletStatus = searchParams.get('wallet');
+		if (!walletStatus) return;
+
+		if (walletStatus === 'success') {
+			toast.success(t('walletTopUpSucceeded'));
+			void queryClient.invalidateQueries({
+				queryKey: queryKeys.account.limits.all(),
+			});
+		}
+
+		const next = new URLSearchParams(searchParams);
+		next.delete('wallet');
+		setSearchParams(next, { replace: true });
+	}, [searchParams, setSearchParams, queryClient, t]);
 	const activeSessionsQuery = useQuery({
 		queryKey: queryKeys.account.settings.activeSessions(user?.id),
 		queryFn: fetchActiveSessions,

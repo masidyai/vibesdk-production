@@ -113,7 +113,7 @@ export function CustomDomainPanel({ appId }: Props) {
             <LayerCard.Primary>
                 <div className="grid gap-4">
                     <p className="text-sm text-kumo-subtle">
-                        Add a custom domain to serve your app at your own URL. You need a Pro or Team plan.
+                        Add a custom domain to serve your app at your own URL.
                     </p>
 
                     {/* Add form */}
