@@ -198,6 +198,7 @@ function ChatSession() {
 
 	// Deploy gate popup (backend-reported Cloudflare connection failures)
 	const [showDeployGateDialog, setShowDeployGateDialog] = useState<React.ReactElement | null>(null);
+	const [mobileTab, setMobileTab] = useState<'chat' | 'workspace'>('chat');
 	const handleCloudflareDeployGate = useCallback((code: CloudflareDeploymentErrorCode) => {
 		const dialog = getDeployGateDialog(
 			code,
@@ -1120,10 +1121,48 @@ function ChatSession() {
 				{headerTitle ? `${headerTitle} - Masidy` : 'Chat - Masidy'}
 			</title>
 			<div className="size-full flex flex-col min-h-0 text-text-primary">
+				{showMainView && (
+					<div className="flex md:hidden items-center gap-1 px-3 py-1.5 border-b border-border-primary bg-bg-1 shrink-0">
+						<button
+							type="button"
+							onClick={() => setMobileTab('chat')}
+							className={cn(
+								'flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5',
+								mobileTab === 'chat'
+									? 'bg-kumo-elevated text-text-primary shadow-xs'
+									: 'text-text-tertiary hover:text-text-primary',
+							)}
+						>
+							<span>Chat</span>
+							{(isGenerating || isThinking) && (
+								<span className="size-1.5 rounded-full bg-brand animate-pulse" />
+							)}
+						</button>
+						<button
+							type="button"
+							onClick={() => setMobileTab('workspace')}
+							className={cn(
+								'flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5',
+								mobileTab === 'workspace'
+									? 'bg-kumo-elevated text-text-primary shadow-xs'
+									: 'text-text-tertiary hover:text-text-primary',
+							)}
+						>
+							<span>{previewAvailable ? 'Code & Preview' : 'Code'}</span>
+							{files.length > 0 && (
+								<span className="text-[10px] opacity-70">({files.length})</span>
+							)}
+						</button>
+					</div>
+				)}
 				<div className="flex-1 flex min-h-0 overflow-hidden justify-center">
 					<motion.div
 						layout="position"
-						className={cn("flex-1 shrink-0 flex flex-col basis-0 relative z-10 h-full min-h-0", showMainView ? 'max-w-xl' : 'max-w-3xl')}
+						className={cn(
+							'flex-1 flex flex-col basis-0 relative z-10 h-full min-h-0 min-w-0',
+							showMainView ? 'md:max-w-xl' : 'max-w-3xl',
+							showMainView && mobileTab !== 'chat' ? 'hidden md:flex' : 'flex',
+						)}
 					>
 						<div
 							className={cn(
@@ -1409,7 +1448,10 @@ function ChatSession() {
 								initial={{ opacity: 0 }}
 								animate={{ opacity: 1 }}
 								exit={{ opacity: 0 }}
-								className="flex-1 flex shrink-0 basis-0 z-30 min-h-0"
+								className={cn(
+									'flex-1 flex basis-0 z-30 min-h-0 min-w-0',
+									mobileTab !== 'workspace' ? 'hidden md:flex' : 'flex',
+								)}
 							>
 								<MainContentPanel
 									view={view}
