@@ -1,4 +1,4 @@
-﻿import { Connection } from 'agents';
+import { Connection } from 'agents';
 import { createLogger } from '../../logger';
 import { WebSocketMessageRequests, WebSocketMessageResponses } from '../constants';
 import { WebSocketMessage, WebSocketMessageData, WebSocketMessageType } from '../../api/websocketTypes';
@@ -8,11 +8,14 @@ import { checkUsageAndBalance, hasCloudflareConfigured } from '../../services/ra
 import type { CodeGeneratorAgent } from './codingAgent';
 import type { DeploymentTarget } from './types';
 
+import type { ModelTier } from 'shared/constants/model-tiers';
+
 // Type for incoming WebSocket messages
 interface IncomingWebSocketMessage {
     type: string;
     message?: string;
     images?: ImageAttachment[];
+    modelTier?: ModelTier;
     credentials?: CredentialsPayload;
     commitHash?: string;
     target?: DeploymentTarget;
@@ -248,7 +251,7 @@ export async function handleWebSocketMessage(
                     return;
                 }
                 
-                agent.handleUserInput(parsedMessage.message, parsedMessage.images).catch((error: unknown) => {
+                agent.handleUserInput(parsedMessage.message, parsedMessage.images, parsedMessage.modelTier).catch((error: unknown) => {
                     logger.error('Error handling user suggestion:', error);
                     sendError(connection, `Error processing user suggestion: ${error instanceof Error ? error.message : String(error)}`);
                 });

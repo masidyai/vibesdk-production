@@ -1688,7 +1688,7 @@ export abstract class BaseCodingBehavior<TState extends BaseProjectState>
      * Handle user input during conversational code generation
      * Processes user messages and updates pendingUserInputs state
      */
-    async handleUserInput(userMessage: string, images?: ImageAttachment[]): Promise<void> {
+    async handleUserInput(userMessage: string, images?: ImageAttachment[], _modelTier?: import('shared/constants/model-tiers').ModelTier): Promise<void> {
         if (!this.isCodeGenerating()) {
             this.billingTurnId = crypto.randomUUID();
         }

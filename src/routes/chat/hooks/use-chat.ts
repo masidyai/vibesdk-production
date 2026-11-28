@@ -54,6 +54,7 @@ export function useChat({
 	images: userImages,
 	projectType = 'app',
 	behaviorType: explicitBehaviorType,
+	modelTier,
 	autoStart = true,
 	onDebugMessage,
 	onTerminalMessage,
@@ -64,6 +65,7 @@ export function useChat({
 	images?: ImageAttachment[];
 	projectType?: ProjectType;
 	behaviorType?: BehaviorType;
+	modelTier?: import('shared/constants/model-tiers').ModelTier;
 	/**
 	 * Whether a brand-new session may be created automatically on mount.
 	 * In-app navigation (e.g. the home prompt box) sets this true. Sessions
@@ -545,6 +547,7 @@ export function useChat({
 						query: userQuery,
 						projectType,
 						behaviorType: explicitBehaviorType,
+						modelTier,
 						images: userImages, // Pass images from URL params for multi-modal blueprint
 					});
 
@@ -694,6 +697,7 @@ export function useChat({
 	}, [
 		projectType,
 		explicitBehaviorType,
+		modelTier,
 		connectWithRetry,
 		loadBootstrapFiles,
 		onDebugMessage,

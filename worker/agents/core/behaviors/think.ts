@@ -27,7 +27,8 @@ import { AppService } from 'worker/database/services/AppService';
 import { getConfigurationForModel } from '../../inferutils/core';
 import type { ThinkAgentConfig } from '../../think/ThinkAgent';
 import { withDurableObjectResetRetry } from '../../think/space-workspace-ops';
-import { THINK_MODEL_CONFIG, THINK_MODEL_ID } from '../../think/model-config';
+import { getThinkModelForTier } from '../../think/model-config';
+import { isModelTier, resolveModelTier, type ModelTier } from 'shared/constants/model-tiers';
 import type { BranchDeploymentBundle } from '@space-do/space';
 import { CloudflareAccountService } from '../../../services/cloudflare/CloudflareAccountService';
 import { deployThinkBundleToPlatform, deployThinkBundleToUserAccount } from '../../../services/deployer/think-user-deploy';
@@ -234,6 +235,7 @@ export class ThinkCodingBehavior
 			behaviorType: 'think',
 			thinkAgentName: agentName,
 			currentBranch: 'main',
+			modelTier: resolveModelTier(initArgs.modelTier),
 		});
 
 		const configureStartedAt = performance.now();
@@ -259,8 +261,8 @@ export class ThinkCodingBehavior
 		const inf = this.getInferenceContext();
 		const userId = this.state.metadata.userId;
 
-		const modelName = THINK_MODEL_ID;
-		const aiModelConfig = THINK_MODEL_CONFIG;
+		const tier = resolveModelTier(this.state.modelTier);
+		const { modelId: modelName, modelConfig: aiModelConfig } = getThinkModelForTier(tier);
 
 		let conf: { baseURL: string; apiKey: string; defaultHeaders?: Record<string, string> };
 		try {
@@ -372,6 +374,12 @@ export class ThinkCodingBehavior
 			'For static Space apps, put stylesheets under the configured public assets directory and link them from HTML with a root-relative URL such as `<link rel="stylesheet" href="/style.css">`; do not use `/public/style.css`. For bundled React apps, import the stylesheet from the active JavaScript/TypeScript entry point.',
 			'After deployment, use `get_browser_console_logs` and inspect its frontend inspection: stylesheet links must load and contain CSS rules, and the reported computed styles should be consistent with the intended design. If styles are missing or ineffective, inspect the active HTML/JS entry, asset path, and selectors, fix the root cause, redeploy, and inspect again. A successful build, deploy, or clean JavaScript console alone does not prove that the UI is styled or working.',
 			'If preview navigation is blocked (for example, HTTP 401/403 or an access/login page), report that verification is blocked; do not claim the frontend was visually verified.',
+			'',
+			'## Cloudflare Workerd / SpaceDO Runtime Rules (CRITICAL)',
+			'- NEVER `import { DurableObject } from "cloudflare:workers"` in SpaceDO apps: export a plain `export class App` whose constructor accepts `(state, env)` — the preview loader instantiates it automatically.',
+			'- NEVER add CommonJS npm packages like `fflate` that import Node `"module"`. Use native Web APIs (`DecompressionStream`, `crypto.subtle`, `fetch`) or pure-ESM packages (`hono`, `zod`).',
+			'- NEVER pass an `ArrayBuffer` (`.buffer`) into a byte-indexed hex/crypto loop — always pass `Uint8Array`.',
+			'- `crypto.subtle.deriveBits` with PBKDF2 in `workerd` is capped at `100_000` iterations max; never exceed `100_000`.',
 			'',
 			'## Deploy & verify workflow (VibeSDK-specific)',
 			'This app is previewed on Cloudflare Workers via SpaceDO — there is no shell. In a building turn, do NOT end after only writing files:',
@@ -492,7 +500,11 @@ export class ThinkCodingBehavior
 		};
 	}
 
-	async handleUserInput(userMessage: string, images?: ImageAttachment[]): Promise<void> {
+	async handleUserInput(userMessage: string, images?: ImageAttachment[], modelTier?: ModelTier): Promise<void> {
+		if (isModelTier(modelTier) && modelTier !== this.state.modelTier) {
+			this.setState({ ...this.state, modelTier });
+			await this.configureThinkAgent();
+		}
 		let processedImages: ProcessedImageAttachment[] | undefined;
 		if (images && images.length > 0) {
 			processedImages = await Promise.all(

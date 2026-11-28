@@ -1,4 +1,4 @@
-﻿import { useCallback, useRef, useState, useEffect, useMemo } from 'react';
+import { useCallback, useRef, useState, useEffect, useMemo } from 'react';
 import {
 	ArrowRight,
 	ArrowUpRight,
@@ -17,7 +17,6 @@ import {
 } from '../components/project-mode-selector';
 import {
 	MAX_AGENT_QUERY_LENGTH,
-	SUPPORTED_IMAGE_MIME_TYPES,
 	type ProjectType,
 	type BehaviorType,
 } from '@/api-types';
@@ -34,6 +33,11 @@ import { AppCard } from '@/components/shared/AppCard';
 import { LinkButton } from '@cloudflare/kumo';
 import { useImageUpload } from '@/hooks/use-image-upload';
 import { useDragDrop } from '@/hooks/use-drag-drop';
+import { useModelTier } from '@/hooks/use-model-tier';
+import {
+	formatAttachedFilesForPrompt,
+	useFileAttachments,
+} from '@/hooks/use-file-attachments';
 import { toast } from 'sonner';
 import { useLimitsContext } from '@/contexts/limits-context';
 import { checkCanSendPrompt } from '@/utils/usage-limit-checker';
@@ -110,6 +114,8 @@ export default function Home() {
 		}
 	}, [isLoadingCapabilities, modeOptions, projectMode]);
 
+	const { modelTier, setModelTier } = useModelTier();
+
 	const { images, addImages, removeImage, clearImages, isProcessing } =
 		useImageUpload({
 			onError: (error) => {
@@ -118,9 +124,18 @@ export default function Home() {
 			},
 		});
 
+	const {
+		attachedFiles,
+		isReadingFiles,
+		addFiles,
+		removeAttachedFile,
+		clearAttachedFiles,
+	} = useFileAttachments(addImages);
+
 	const { isDragging, dragHandlers } = useDragDrop({
-		onFilesDropped: addImages,
-		accept: [...SUPPORTED_IMAGE_MIME_TYPES],
+		onFilesDropped: (dropped) => {
+			void addFiles(dropped);
+		},
 	});
 
 	const placeholderPhrases = useMemo(
@@ -158,7 +173,11 @@ export default function Home() {
 		},
 	];
 
-	const handleCreateApp = (query: string, mode: ProjectType) => {
+	const handleCreateApp = (rawQuery: string, mode: ProjectType) => {
+		const filesBlock = formatAttachedFilesForPrompt(attachedFiles);
+		const query = `${rawQuery.trim()}${filesBlock}`.trim();
+		if (!query && images.length === 0) return;
+
 		if (query.length > MAX_AGENT_QUERY_LENGTH) {
 			toast.error(
 				`Prompt too large (${query.length} characters). Maximum allowed is ${MAX_AGENT_QUERY_LENGTH} characters.`,
@@ -176,13 +195,14 @@ export default function Home() {
 			mode === 'app'
 				? `&behaviorType=${encodeURIComponent(behaviorMode)}`
 				: '';
+		const tierParam = `&modelTier=${encodeURIComponent(modelTier)}`;
 
 		// Encode images as JSON if present
 		const imageParam =
 			images.length > 0
 				? `&images=${encodeURIComponent(JSON.stringify(images))}`
 				: '';
-		const intendedUrl = `/chat/new?query=${encodedQuery}&projectType=${encodedMode}${behaviorParam}${imageParam}`;
+		const intendedUrl = `/chat/new?query=${encodedQuery}&projectType=${encodedMode}${behaviorParam}${tierParam}${imageParam}`;
 
 		if (
 			!requireAuth({
@@ -213,8 +233,9 @@ export default function Home() {
 		// navigation as in-app so the chat session can auto-start without the
 		// external-link confirmation gate.
 		navigate(intendedUrl, { state: { fromPrompt: true } });
-		// Clear images after navigation
+		// Clear images and files after navigation
 		clearImages();
+		clearAttachedFiles();
 	};
 
 	const focusPrompt = () => {
@@ -256,8 +277,14 @@ export default function Home() {
 								images={images}
 								onAddImages={addImages}
 								onRemoveImage={removeImage}
+								attachedFiles={attachedFiles}
+								onAddFiles={(files) => void addFiles(files)}
+								onRemoveFile={removeAttachedFile}
+								modelTier={modelTier}
+								onModelTierChange={setModelTier}
 								isProcessing={
 									isProcessing ||
+									isReadingFiles ||
 									(user ? usageLimitsLoading : false)
 								}
 								isDragging={isDragging}

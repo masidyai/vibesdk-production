@@ -622,16 +622,17 @@ export class CodeGeneratorAgent extends Agent<Env, AgentState> implements AgentI
      * Handle user input during conversational code generation
      * Processes user messages and updates pendingUserInputs state
      */
-    async handleUserInput(userMessage: string, images?: ImageAttachment[]): Promise<void> {
+    async handleUserInput(userMessage: string, images?: ImageAttachment[], modelTier?: import('shared/constants/model-tiers').ModelTier): Promise<void> {
         try {
             this.logger().info('Processing user input message', { 
                 messageLength: userMessage.length,
                 pendingInputsCount: this.state.pendingUserInputs.length,
                 hasImages: !!images && images.length > 0,
-                imageCount: images?.length || 0
+                imageCount: images?.length || 0,
+                modelTier,
             });
 
-            await this.behavior.handleUserInput(userMessage, images);
+            await this.behavior.handleUserInput(userMessage, images, modelTier);
             if (!this.behavior.isCodeGenerating()) {
                 // If idle, start generation process
                 this.logger().info('User input during IDLE state, starting generation');

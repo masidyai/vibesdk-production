@@ -136,6 +136,7 @@ export interface ThinkState extends BaseProjectState {
     /** Last commit SHA we successfully deployed. */
     lastDeployedCommit?: string;
     cloudflareDeploymentUrl?: string;
+    modelTier?: import('shared/constants/model-tiers').ModelTier;
 }
 
 export type AgentState = PhasicState | AgenticState | ThinkState;

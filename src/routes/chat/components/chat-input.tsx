@@ -4,6 +4,8 @@ import { PromptBox } from '@/components/prompt-box';
 import { sendWebSocketMessage } from '../utils/websocket-helpers';
 import type { ImageAttachment } from '@/api-types';
 import { type UsageSummary } from '@/hooks/use-limits';
+import type { TextFileAttachment } from '@/hooks/use-file-attachments';
+import type { ModelTier } from 'shared/constants/model-tiers';
 import { Button } from '@cloudflare/kumo';
 import { SquareIcon } from '@phosphor-icons/react';
 
@@ -13,10 +15,15 @@ interface ChatInputProps {
 	onMessageChange: (message: string) => void;
 	onSubmit: (e: FormEvent) => void;
 
-	// Image upload
+	// Image & file upload
 	images: ImageAttachment[];
 	onAddImages: (files: File[]) => void;
 	onRemoveImage: (id: string) => void;
+	attachedFiles?: TextFileAttachment[];
+	onAddFiles?: (files: File[]) => void;
+	onRemoveFile?: (id: string) => void;
+	modelTier?: ModelTier;
+	onModelTierChange?: (tier: ModelTier) => void;
 	isProcessing: boolean;
 
 	// Drag and drop
@@ -56,6 +63,11 @@ export function ChatInput({
 	images,
 	onAddImages,
 	onRemoveImage,
+	attachedFiles,
+	onAddFiles,
+	onRemoveFile,
+	modelTier,
+	onModelTierChange,
 	isProcessing,
 	isChatDragging,
 	chatDragHandlers,
@@ -104,6 +116,11 @@ export function ChatInput({
 			images={images}
 			onAddImages={onAddImages}
 			onRemoveImage={onRemoveImage}
+			attachedFiles={attachedFiles}
+			onAddFiles={onAddFiles}
+			onRemoveFile={onRemoveFile}
+			modelTier={modelTier}
+			onModelTierChange={onModelTierChange}
 			isProcessing={isProcessing}
 			compactImagePreview
 			isDragging={isChatDragging}

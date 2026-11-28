@@ -244,6 +244,7 @@ export class CodingAgentController extends BaseController {
                 hostname,
                 inferenceContext,
                 images: uploadedImages,
+                modelTier: body.modelTier,
                 onBlueprintChunk: (chunk: string) => {
                     writer.write({chunk});
                 },

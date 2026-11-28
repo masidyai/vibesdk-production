@@ -44,7 +44,6 @@ import {
 	type ModelConfigsInfo,
 	type BlueprintType,
 	type PhasicBlueprint,
-	SUPPORTED_IMAGE_MIME_TYPES,
 	type AppDetailsData,
 	type ProjectType,
 	type FileType,
@@ -94,6 +93,12 @@ import { ApiError } from '@/lib/api-client';
 import { capitalizeFirstLetter } from '@/lib/utils';
 import { usePageHeader } from '@/components/layout/header-context';
 import { MasidyLogo } from '@/components/icons/MasidyLogo';
+import { useModelTier } from '@/hooks/use-model-tier';
+import {
+	formatAttachedFilesForPrompt,
+	useFileAttachments,
+} from '@/hooks/use-file-attachments';
+import { resolveModelTier } from 'shared/constants/model-tiers';
 
 const isPhasicBlueprint = (
 	blueprint?: BlueprintType | null,
@@ -127,6 +132,10 @@ function ChatSession() {
 	const urlBehaviorType = searchParams.get(
 		'behaviorType',
 	) as BehaviorType | null;
+	const urlModelTier = searchParams.get('modelTier');
+	const { modelTier, setModelTier } = useModelTier(
+		urlModelTier ? resolveModelTier(urlModelTier) : undefined,
+	);
 
 	// Only auto-start a brand-new session when it originated from in-app
 	// navigation (e.g. the home prompt box sets `fromPrompt`). Sessions opened
@@ -263,6 +272,7 @@ function ChatSession() {
 	} = useChat({
 		chatId: urlChatId,
 		query: userQuery,
+		modelTier,
 		images: userImages,
 		projectType: urlProjectType as ProjectType,
 		behaviorType: urlBehaviorType ?? undefined,
@@ -979,10 +989,19 @@ function ChatSession() {
 	}, [projectStages, isDebugging]);
 
 	const chatFormRef = useRef<HTMLFormElement>(null);
+	const {
+		attachedFiles,
+		isReadingFiles,
+		addFiles,
+		removeAttachedFile,
+		clearAttachedFiles,
+	} = useFileAttachments(addImages);
+
 	const { isDragging: isChatDragging, dragHandlers: chatDragHandlers } =
 		useDragDrop({
-			onFilesDropped: addImages,
-			accept: [...SUPPORTED_IMAGE_MIME_TYPES],
+			onFilesDropped: (dropped) => {
+				void addFiles(dropped);
+			},
 			disabled: isChatDisabled,
 		});
 
@@ -990,8 +1009,11 @@ function ChatSession() {
 		(e: FormEvent) => {
 			e.preventDefault();
 
-			// Don't submit if chat is disabled or message is empty
-			if (isChatDisabled || !newMessage.trim()) {
+			const filesBlock = formatAttachedFilesForPrompt(attachedFiles);
+			const fullMessage = `${newMessage.trim()}${filesBlock}`.trim();
+
+			// Don't submit if chat is disabled or message+attachments are empty
+			if (isChatDisabled || (!fullMessage && images.length === 0)) {
 				return;
 			}
 
@@ -1012,26 +1034,33 @@ function ChatSession() {
 
 			// When generation is active, send as conversational AI suggestion
 			sendWebSocketMessage(websocket, 'user_suggestion', {
-				message: newMessage,
+				message: fullMessage || 'Analyze the attached images/files.',
 				images: images.length > 0 ? images : undefined,
+				modelTier,
 			});
-			sendUserMessage(newMessage);
+			sendUserMessage(fullMessage || 'Attached images/files.');
 			setNewMessage('');
-			// Clear images after sending
+			// Clear images and files after sending
 			if (images.length > 0) {
 				clearImages();
+			}
+			if (attachedFiles.length > 0) {
+				clearAttachedFiles();
 			}
 			// Ensure we scroll after sending our own message
 			requestAnimationFrame(() => scrollToBottom());
 		},
 		[
 			newMessage,
+			attachedFiles,
+			modelTier,
 			websocket,
 			sendUserMessage,
 			isChatDisabled,
 			scrollToBottom,
 			images,
 			clearImages,
+			clearAttachedFiles,
 			limitsData,
 			limitsLoading,
 		],
@@ -1413,7 +1442,12 @@ function ChatSession() {
 							images={images}
 							onAddImages={addImages}
 							onRemoveImage={removeImage}
-							isProcessing={isProcessing}
+							attachedFiles={attachedFiles}
+							onAddFiles={(f) => void addFiles(f)}
+							onRemoveFile={removeAttachedFile}
+							modelTier={modelTier}
+							onModelTierChange={setModelTier}
+							isProcessing={isProcessing || isReadingFiles}
 							isChatDragging={isChatDragging}
 							chatDragHandlers={chatDragHandlers}
 							isChatDisabled={isChatDisabled}
