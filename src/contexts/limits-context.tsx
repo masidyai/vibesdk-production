@@ -40,6 +40,7 @@ export function LimitsProvider({ children }: LimitsProviderProps) {
 		queryKey: queryKeys.account.limits.usage(user?.id),
 		queryFn: () => fetchLimitsUsage(),
 		enabled,
+		refetchInterval: 15_000,
 	});
 
 	// Listen for usage updates via WebSocket/events
