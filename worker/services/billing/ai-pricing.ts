@@ -84,9 +84,13 @@ export function estimateRetailChargeMicroUsd(
 	inputTokens: number,
 	maxOutputTokens: number,
 ): number {
+	// A standard single turn typically outputs 1,500 - 4,000 tokens. Reserving the theoretical
+	// maximum (e.g. 150,000 tokens) causes premature insufficient balance rejection even when
+	// the user has several dollars left. Bound reservation to realistic upper limit of 4,000 output tokens.
+	const realisticOutputTokens = Math.min(Math.max(1, maxOutputTokens), 4_000);
 	return calculateRetailChargeMicroUsd(modelId, {
 		promptTokens: inputTokens,
-		completionTokens: maxOutputTokens,
+		completionTokens: realisticOutputTokens,
 	});
 }
 
