@@ -121,16 +121,28 @@ export default function SettingsPage() {
 		const walletStatus = searchParams.get('wallet');
 		if (!walletStatus) return;
 
-		if (walletStatus === 'success') {
-			toast.success(t('walletTopUpSucceeded'));
-			void queryClient.invalidateQueries({
-				queryKey: queryKeys.account.limits.all(),
-			});
-		}
+		const sessionId = searchParams.get('session_id');
 
 		const next = new URLSearchParams(searchParams);
 		next.delete('wallet');
+		next.delete('session_id');
 		setSearchParams(next, { replace: true });
+
+		if (walletStatus === 'success') {
+			void (async () => {
+				if (sessionId) {
+					try {
+						await apiClient.confirmCheckoutSession(sessionId);
+					} catch {
+						// Webhook will still credit asynchronously if confirm fails
+					}
+				}
+				toast.success(t('walletTopUpSucceeded'));
+				await queryClient.invalidateQueries({
+					queryKey: queryKeys.account.limits.all(),
+				});
+			})();
+		}
 	}, [searchParams, setSearchParams, queryClient, t]);
 	const activeSessionsQuery = useQuery({
 		queryKey: queryKeys.account.settings.activeSessions(user?.id),

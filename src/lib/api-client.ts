@@ -1426,6 +1426,13 @@ class ApiClient {
 		});
 	}
 
+	async confirmCheckoutSession(sessionId: string): Promise<ApiResponse<{ credited: boolean; amountCents?: number }>> {
+		return this.request('/api/billing/confirm', {
+			method: 'POST',
+			body: JSON.stringify({ sessionId }),
+		});
+	}
+
 	// ================================
 	// Custom Domain API Methods
 	// ================================

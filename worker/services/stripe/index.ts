@@ -26,12 +26,15 @@ export class StripeService {
     }
 
     private async stripeRequest(path: string, method: string, body?: Record<string, string>): Promise<Record<string, unknown>> {
+        const headers: Record<string, string> = {
+            Authorization: `Bearer ${this.secretKey}`,
+        };
+        if (body) {
+            headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        }
         const res = await fetch(`${this.baseUrl}${path}`, {
             method,
-            headers: {
-                Authorization: `Bearer ${this.secretKey}`,
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
+            headers,
             body: body ? new URLSearchParams(body).toString() : undefined,
         });
         if (!res.ok) {
@@ -63,6 +66,10 @@ export class StripeService {
         return { url: session.url as string, sessionId: session.id as string };
     }
 
+    async getCheckoutSession(sessionId: string): Promise<Record<string, unknown>> {
+        return this.stripeRequest(`/checkout/sessions/${encodeURIComponent(sessionId)}`, 'GET');
+    }
+
     async constructWebhookEvent(body: string, signature: string): Promise<StripeWebhookEvent> {
         if (!this.webhookSecret) {
             throw new Error('Stripe webhook secret is not configured');
@@ -86,7 +93,7 @@ export class StripeService {
         const encoder = new TextEncoder();
         const key = await crypto.subtle.importKey(
             'raw', encoder.encode(this.webhookSecret),
-            { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+            { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'],
         );
         const payload = encoder.encode(`${timestamp}.${body}`);
         const isValid = await Promise.all(signatures.map((value) => {

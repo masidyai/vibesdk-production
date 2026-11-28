@@ -15,6 +15,12 @@ export function setupBillingRoutes(app: Hono<AppEnv>): void {
     );
 
     app.post(
+        '/api/billing/confirm',
+        setAuthLevel(AuthConfig.authenticated),
+        adaptController(BillingController, BillingController.confirmCheckout),
+    );
+
+    app.post(
         '/api/webhooks/stripe',
         setAuthLevel(AuthConfig.public),
         adaptController(BillingController, BillingController.handleWebhook),

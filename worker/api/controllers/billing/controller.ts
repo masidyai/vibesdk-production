@@ -38,7 +38,7 @@ export class BillingController extends BaseController {
 				userId: user.id,
 				email: user.email,
 				amountCents,
-				successUrl: `${origin}/settings?wallet=success`,
+				successUrl: `${origin}/settings?wallet=success&session_id={CHECKOUT_SESSION_ID}`,
 				cancelUrl: `${origin}/pricing?wallet=cancelled`,
 			});
 			return BillingController.createSuccessResponse({ url: session.url });
@@ -49,6 +49,61 @@ export class BillingController extends BaseController {
 				error: error instanceof Error ? error.message : String(error),
 			});
 			return BillingController.createErrorResponse('Could not start wallet checkout', 502);
+		}
+	}
+
+	static async confirmCheckout(
+		request: Request,
+		env: Env,
+		_ctx: ExecutionContext,
+		routeContext: RouteContext,
+	): Promise<Response> {
+		const user = routeContext.user;
+		if (!user) return BillingController.createErrorResponse('Unauthorized', 401);
+		if (!env.STRIPE_SECRET_KEY) {
+			return BillingController.createErrorResponse('Billing is not configured', 503);
+		}
+
+		const body = await BillingController.parseJsonBody<{ sessionId?: unknown }>(request);
+		if (!body.success) return body.response!;
+		const sessionId = body.data?.sessionId;
+		if (typeof sessionId !== 'string' || !sessionId.startsWith('cs_')) {
+			return BillingController.createErrorResponse('Invalid checkout session id', 400);
+		}
+
+		try {
+			const stripe = new StripeService(env);
+			const session = await stripe.getCheckoutSession(sessionId);
+			if (
+				session.mode !== 'payment'
+				|| session.payment_status !== 'paid'
+				|| session.currency !== 'usd'
+			) {
+				return BillingController.createSuccessResponse({ credited: false });
+			}
+
+			const metadata = typeof session.metadata === 'object' && session.metadata !== null
+				? session.metadata as Record<string, string>
+				: {};
+			const sessionUserId = metadata.userId ?? session.client_reference_id;
+			const amountCents = Number(metadata.walletAmountCents);
+			if (
+				sessionUserId !== user.id
+				|| !Number.isInteger(amountCents)
+				|| session.amount_total !== amountCents
+			) {
+				return BillingController.createErrorResponse('Checkout session does not match user', 403);
+			}
+
+			const credited = await new WalletService(env).creditTopUp(user.id, amountCents, sessionId);
+			return BillingController.createSuccessResponse({ credited, amountCents });
+		} catch (error) {
+			logger.error('Stripe checkout confirmation error', {
+				userId: user.id,
+				sessionId,
+				error: error instanceof Error ? error.message : String(error),
+			});
+			return BillingController.createErrorResponse('Could not confirm checkout session', 502);
 		}
 	}
 
