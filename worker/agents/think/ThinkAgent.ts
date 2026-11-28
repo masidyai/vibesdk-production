@@ -32,6 +32,30 @@ import { THINK_MODEL_CONFIG } from './model-config';
 import { estimateInputTokens, type TokenUsage } from '../../services/billing/ai-pricing';
 import { WalletService } from '../../database/services/WalletService';
 
+const MUTATING_TOOLS = new Set(['write', 'edit', 'delete', 'deploy_space', 'commit']);
+
+function countConsecutiveReadOnlySteps(messages: unknown): number {
+	if (!Array.isArray(messages)) return 0;
+	let count = 0;
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const msg = messages[i] as { role?: unknown; content?: unknown } | null;
+		if (!msg || typeof msg !== 'object') continue;
+		if (msg.role === 'user') break;
+		if (msg.role !== 'assistant' || !Array.isArray(msg.content)) continue;
+		const toolCalls = msg.content.filter(
+			(part): part is { type: string; toolName?: unknown } =>
+				Boolean(part && typeof part === 'object' && (part as { type?: unknown }).type === 'tool-call'),
+		);
+		if (toolCalls.length === 0) continue;
+		const hasMutation = toolCalls.some(
+			(tc) => typeof tc.toolName === 'string' && MUTATING_TOOLS.has(tc.toolName),
+		);
+		if (hasMutation) break;
+		count++;
+	}
+	return count;
+}
+
 function getTokenUsage(value: unknown): TokenUsage | null {
 	if (!value || typeof value !== 'object') return null;
 	const usage = value as {
@@ -563,6 +587,18 @@ export class ThinkAgent extends Think<Env> {
 				activeTools: [],
 				toolChoice: 'none',
 				messages: [...ctx.messages, { role: 'user', content: PROMPT_MAX_STEPS }],
+			};
+		}
+		if (countConsecutiveReadOnlySteps(ctx.messages) >= 3) {
+			return {
+				activeTools: ['write', 'edit', 'delete', 'deploy_space', 'commit', 'set_title', 'get_browser_console_logs'],
+				messages: [
+					...ctx.messages,
+					{
+						role: 'user',
+						content: 'STOP READING FILES. You have already inspected enough context. Apply your edits/writes now or call `deploy_space` immediately.',
+					},
+				],
 			};
 		}
 	}
