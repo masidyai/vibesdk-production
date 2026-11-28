@@ -592,4 +592,11 @@ export class ThinkAgent extends Think<Env> {
 			// this config anyway.
 		}
 	}
+
+	async updatePreviewUrl(previewUrl: string): Promise<void> {
+		const cfg = this.getConfig<ThinkAgentConfig>();
+		if (cfg) {
+			this.configure<ThinkAgentConfig>({ ...cfg, previewUrl });
+		}
+	}
 }

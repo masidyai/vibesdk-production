@@ -40,6 +40,7 @@ import type { CloudflareDeploymentErrorCode } from '../../../api/websocketTypes'
  */
 type ThinkAgentStub = {
 	configureVibe: (config: ThinkAgentConfig) => Promise<void>;
+	updatePreviewUrl: (previewUrl: string) => Promise<void>;
 	chat: (userMessage: string, callback: RpcTarget) => Promise<void>;
 	cancelChat: (requestId: string, reason?: string) => Promise<void>;
 	cancelAllChats: () => Promise<void>;
@@ -591,6 +592,12 @@ export class ThinkCodingBehavior
 		);
 
 		const stub = await this.getThinkStub();
+		const freshPreviewUrl = await this.getBrowserPreviewURL().catch(() => undefined);
+		if (freshPreviewUrl) {
+			await stub.updatePreviewUrl(freshPreviewUrl).catch((error: unknown) => {
+				this.logger.warn('Failed to refresh ThinkAgent previewUrl (continuing)', error);
+			});
+		}
 		this.logger.info('Think agent ready', {
 			setupDurationMs: Date.now() - turnStartedAt,
 		});
