@@ -1,6 +1,6 @@
-# VibeSDK Setup Guide
+# Masidy Setup Guide
 
-Set up VibeSDK for local development and production deployment.
+Set up Masidy for local development and production deployment.
 
 **Make sure to read through the entire guide for important notes, and have all the required information ready before starting.**
 
@@ -26,7 +26,7 @@ Before getting started, make sure you have:
 
 ## Quick Start
 
-The fastest way to get VibeSDK running is with our automated setup script:
+The fastest way to get Masidy running is with the automated setup script:
 
 ```bash
 # Bun is recommended. Install it first if needed.
@@ -123,7 +123,7 @@ The setup script offers multiple AI providers with intelligent multi-selection:
 **Google AI Studio (Recommended):**
 - Default model configurations use Gemini models
 - No additional `worker/agents/inferutils/config.ts` editing required
-- Best compatibility - This is the model used in the official deployment at https://build.cloudflare.dev
+- The default model configuration in this repository uses Gemini models.
 - You can get a free API key from https://aistudio.google.com/
 
 **Other Providers:**
@@ -231,17 +231,15 @@ Existing deployments retain previously configured dashboard values when this con
 
 ## Manual Setup (Alternative)
 
-If you prefer to set up manually:
+Use the interactive setup script whenever possible. The manual path is an
+advanced, abbreviated alternative: it assumes the required Cloudflare
+resources and Wrangler bindings already exist and is not a complete resource
+provisioner. The repository does not include a `.dev.vars.example` file;
+create `.dev.vars` locally and never commit it.
 
-### 1. Create `.dev.vars` file
+### 1. Create `.dev.vars`
 
-Copy `.dev.vars.example` to `.dev.vars` and fill in your values:
-
-```bash
-cp .dev.vars.example .dev.vars
-```
-
-### 2. Configure Required Variables
+Create `.dev.vars` and configure the required values for your environment:
 
 ```bash
 # Essential
@@ -255,16 +253,16 @@ JWT_SECRET="generated-secret"
 CUSTOM_DOMAIN="your-domain.com"
 ```
 
-### 3. Create Cloudflare Resources
+### 2. Configure Cloudflare Resources
 
-Create required resources in your Cloudflare account:
-- KV Namespace for `VibecoderStore`
-- D1 Database named `vibesdk-db`
-- R2 Bucket named `vibesdk-templates`
+Provision every binding referenced by `wrangler.jsonc`, using resource names
+and IDs for your own Cloudflare account. The interactive setup script is the
+supported way to create and wire these resources.
 
-### 4. Update `wrangler.jsonc`
+### 3. Update Wrangler Configuration
 
-Update resource IDs in `wrangler.jsonc` with the IDs from step 3.
+Update resource IDs in `wrangler.jsonc` and regenerate Worker types with
+`bun run cf-typegen`.
 
 ## Starting Development
 
@@ -324,7 +322,7 @@ Visit your app at `http://localhost:5173`
 
 **Deploy to Cloudflare Button Issues (Chat Interface)**:
 - **"Deploy button not working locally"**: Chat interface deploy button requires custom domain, initial deployment, and remote dispatch bindings
-- **"Dispatch namespace not found"**: Deploy your VibeSDK project to Cloudflare at least once first
+- **"Dispatch namespace not found"**: Configure the required Workers for Platforms dispatch namespace for this deployment, then deploy the Worker.
 - **"Deploy fails with authentication error"**: Ensure your custom domain is properly configured and deployed
 - **Note**: This refers to deploying generated apps from the chat interface, not GitHub repository deployments
 
@@ -388,7 +386,7 @@ Alternatively, create `.prod.vars` manually based on `.dev.vars` but with:
 Once setup is complete:
 
 1. **Start developing** with `bun run dev`
-2. **Visit** `http://localhost:5173` to access VibeSDK
+2. **Visit** `http://localhost:5173` to access Masidy
 3. **Try generating** your first AI-powered application
 4. **Deploy to production** when ready with `bun run deploy`
 
@@ -397,7 +395,7 @@ Once setup is complete:
 The setup script creates and modifies these files:
 
 ```
-vibesdk/
+vibesdk-production/
 ├── .dev.vars              # Local development environment variables
 ├── .prod.vars             # Production environment variables (if configured)
 ├── wrangler.jsonc         # Updated with resource IDs and domain
@@ -408,7 +406,7 @@ vibesdk/
 
 ## Summary
 
-The VibeSDK setup script provides a comprehensive, intelligent configuration experience:
+The Masidy setup script provides an interactive configuration experience:
 
 ### **Key Features:**
 - **Simplified domain setup** - One-time domain configuration with clear feature implications
@@ -440,7 +438,7 @@ For any issues during setup, check the troubleshooting section above or refer to
 
 The "Deploy to Cloudflare" button in the chat interface (for generated apps) has specific requirements for local development:
 
-> **Note**: This refers to the deployment button within the VibeSDK platform's chat interface, not the GitHub repository deploy button.
+> **Note**: This refers to the deployment button within the Masidy chat interface, not the GitHub repository deploy button.
 
 **Requirements**:
 1. **Custom domain** must be properly configured during setup
@@ -451,7 +449,7 @@ The "Deploy to Cloudflare" button in the chat interface (for generated apps) has
 **Why These Requirements?**
 - The deploy feature uses Cloudflare's dispatch namespace system
 - Dispatch requires a running worker in your account to handle deployment requests
-- Local-only development isn't yet supported for this in vibesdk
+- Local-only development isn't yet supported for this deployment path in Masidy.
 
 **Current Status**: Making "Deploy to Cloudflare" work completely in local-only mode is not yet implemented.
 

@@ -1,6 +1,6 @@
-# VibeSDK Developer Guide
+# Masidy Developer Guide
 
-> Follow [`AGENTS.md`](../AGENTS.md) for current commands, code style, error handling, and required implementation patterns. The current architecture in this section supersedes the legacy reference later in this document.
+> Use [`development-guide.md`](./development-guide.md) for the current contributor map and change paths. Follow [`../AGENTS.md`](../AGENTS.md) for commands, code style, error handling, and implementation patterns. The current architecture in this section supersedes the legacy reference later in this document.
 
 ## Current architecture
 

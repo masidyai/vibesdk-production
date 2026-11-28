@@ -1,21 +1,28 @@
-# VibeSDK Architecture Diagrams
+# Masidy Architecture Diagrams
 
 ## Current architecture
 
 ```mermaid
 flowchart LR
-    U[User] <--> UI[VibeSDK UI on Workers]
-    UI <--> T[ThinkAgent<br/>Cloudflare Think + Durable Object]
+    U[User] <--> UI[React UI]
+    UI <--> W[Worker host + Hono API]
+    W <--> D1[D1 + Drizzle]
+    W <--> T[ThinkAgent<br/>Cloudflare Think DO]
     T <--> G[Models through AI Gateway]
-    T <--> S[SpaceDO<br/>workspace and files]
-    S <--> A[Cloudflare Artifacts<br/>commits and history]
+    T <-->|Workspace RPC| S[SpaceDO<br/>files and workspace]
+    S -. optional .-> A[Cloudflare Artifacts<br/>durable history]
     S --> B[worker-bundler]
     B --> L[Worker Loader]
     L --> P[Dynamic Worker preview]
     P <--> F[App Facet<br/>isolated SQLite]
 ```
 
-Think runs the iterative model-and-tool loop. Its explicit tools edit files in SpaceDO, create Artifacts-backed restore points, deploy Dynamic Worker previews, inspect browser logs, and repair errors. SpaceDO is the workspace and file layer; Cloudflare Artifacts is the durable git and version-history layer.
+The Worker hosts the API and coordinates the frontend, ThinkAgent, and
+SpaceDO. Think runs the iterative model-and-tool loop. Its explicit tools edit
+files in SpaceDO, create restore points, deploy Dynamic Worker previews,
+inspect browser logs, and repair errors. SpaceDO is the workspace and file
+layer. Cloudflare Artifacts is an optional durable history backend; without
+that binding, SpaceDO uses its SQLite workspace backend.
 
 Rollback applies a selected commit tree to the current branch, creates a new commit, and redeploys without rewriting history. Generated applications export an `App` Durable Object class that SpaceDO hosts as a Facet with isolated SQLite storage.
 

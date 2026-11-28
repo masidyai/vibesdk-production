@@ -1,6 +1,6 @@
 # Legacy V1 Dev API Postman Collection
 
-> This collection documents the legacy V1 Dev/phasic API surface and has not been migrated to the current Think behavior. Verify routes and payloads against `worker/api/routes/` before using it for current integrations.
+> This collection documents the legacy V1 Dev/phasic API surface and has not been migrated to the current Think behavior. Its endpoints, payloads, and WebSocket examples may not match the current product. Verify routes and payloads against `worker/api/routes/` before using it for current integrations.
 
 The collection remains available for compatibility testing of supported legacy endpoints, OAuth setup, and CSRF behavior.
 
@@ -36,7 +36,7 @@ This collection includes **100+ API endpoints** organized into logical groups:
 Update the `baseUrl` environment variable:
 
 - **Production**: `https://your-production-domain.com`
-- **Local Development**: `http://localhost:8787` (Wrangler dev server)
+- **Local Development**: `http://localhost:5173` (Vite frontend/Worker dev server). The legacy request examples still need to be checked against current routes.
 
 ### 3. OAuth Setup in Postman
 
@@ -222,7 +222,7 @@ The collection uses these automatically managed variables:
 For WebSocket endpoints like agent communication:
 
 1. Use a WebSocket client (wscat, Postman WebSocket, etc.)
-2. Connect to: `ws://localhost:8787/api/agent/{agentId}/ws`
+2. Connect to the matching current WebSocket route on `ws://localhost:5173`; the `/api/agent/{agentId}/ws` example below is legacy.
 3. Include authentication cookies
 4. Send/receive real-time messages during code generation
 
@@ -232,12 +232,12 @@ For WebSocket endpoints like agent communication:
 
 1. **Start Wrangler Dev Server**:
    ```bash
-   cd /path/to/vibesdk
+   cd /path/to/vibesdk-production
    bun run dev
    ```
 
 2. **Update Environment**:
-   - Set `baseUrl` to `http://localhost:8787`
+   - Set `baseUrl` to `http://localhost:5173`; verify each legacy endpoint against the current Worker routes before use.
    - Ensure `.dev.vars` contains required environment variables
 
 3. **Test Authentication**:
@@ -351,4 +351,4 @@ Run these requests to verify the system:
 4. `GET /api/model-configs` - AI system working
 5. `GET /api/stats` - Analytics working
 
-This collection provides comprehensive coverage of all V1 Dev APIs with proper authentication, error handling, and real-world usage examples. Perfect for development, testing, and integration work!
+This collection is retained for compatibility reference only. It is not authoritative API documentation for the current Masidy application.

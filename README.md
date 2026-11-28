@@ -1,20 +1,18 @@
-# Cloudflare VibeSDK
+# Masidy
 
-> An open source, agentic platform for building and deploying full-stack applications on Cloudflare.
+> Build, preview, and deploy full-stack web apps by describing what you want to make.
 
 <div align="center">
 
-**[Try VibeSDK at build.cloudflare.dev](https://build.cloudflare.dev)**
-
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/vibesdk)
+**[Visit Masidy](https://masidy.dev)**
 
 </div>
 
-## What is VibeSDK?
+## What is Masidy?
 
-VibeSDK lets people build full-stack applications by working with an AI coding agent. Describe what you want, answer clarifying questions, and follow the agent as it plans, edits files, deploys previews, inspects errors, and iterates with you in the loop.
+Masidy is an AI-powered application builder. Describe an app, answer clarifying questions, and work with the agent as it plans, edits files, deploys previews, inspects errors, and iterates with you in the loop. The interface supports English, Arabic, and Italian.
 
-The platform runs the complete workflow on Cloudflare. Think drives the agentic model-and-tool loop, a Durable Object provides an isolated workspace for each project, Dynamic Workers serve generated application previews, Durable Object Facets provide per-app SQLite storage, and Cloudflare Artifacts stores durable git history and restore points.
+The platform runs on Cloudflare. Think drives the agentic model-and-tool loop, a Durable Object provides an isolated workspace for each project, Dynamic Workers serve generated application previews, Durable Object Facets provide per-app SQLite storage, and Cloudflare Artifacts can provide durable git history and restore points.
 
 ## Capabilities
 
@@ -24,18 +22,18 @@ The platform runs the complete workflow on Cloudflare. Think drives the agentic 
 - **Dynamic previews**: Bundle generated code and load each preview as a Dynamic Worker without a long-running development server.
 - **Browser verification**: Inspect browser console output, repair runtime errors, and redeploy in the same loop.
 - **Application data**: Give each generated app isolated SQLite-backed storage through a Durable Object Facet, with database inspection and reset controls.
-- **Version history**: Save agent-created restore points in Cloudflare Artifacts and roll back without rewriting existing history.
+- **Version history**: Save agent-created restore points and roll back without rewriting existing history. Cloudflare Artifacts is optional; the default workspace stores history in SQLite.
 - **Model flexibility**: Route configured model providers through AI Gateway with centralized observability and caching.
 - **Realtime progress**: Stream agent output, tool activity, file changes, and deployment status to the UI.
-- **Project export**: Export generated projects when you want to continue development outside VibeSDK.
+- **Project export**: Export generated projects when you want to continue development outside Masidy.
 
 ## Architecture
 
 | Component | Role |
 |---|---|
-| `ThinkAgent` | Agent powered by Cloudflare Think and backed by a Durable Object that runs the model-and-tool loop |
+| `ThinkAgent` | Cloudflare Think agent backed by a Durable Object; owns the conversation, tools, and model-and-tool loop |
 | `SpaceDO` | Durable Object that provides each project's isolated workspace and files |
-| Cloudflare Artifacts | Binding that stores commits, branches, history, and restore points |
+| Cloudflare Artifacts | Optional binding for durable commits, branches, history, and restore points |
 | Worker Loader | Binding that loads bundled code as a Dynamic Worker preview |
 | Generated `App` | Durable Object Facet with isolated SQLite storage |
 | AI Gateway | Routes configured model providers with observability and caching |
@@ -45,7 +43,8 @@ flowchart LR
     U[User] <--> T[ThinkAgent]
     T <--> M[Models via AI Gateway]
     T <--> S[SpaceDO workspace]
-    S <--> A[Cloudflare Artifacts]
+    S -. optional .-> A[Cloudflare Artifacts]
+    S -. default backend .-> DB[SpaceDO SQLite workspace]
     S --> L[Worker Loader]
     L --> W[Dynamic Worker preview]
     W <--> F[App Facet + SQLite]
@@ -57,85 +56,97 @@ Think manages conversation history, streaming, skills, and the iterative model-a
 
 ### Previews and application data
 
-VibeSDK bundles each committed deployment with `@cloudflare/worker-bundler` and loads it through the Worker Loader binding. Static assets are served by SpaceDO, while backend requests and WebSockets are forwarded to the generated `App` Durable Object Facet. Each Facet has isolated SQLite storage that users can inspect and reset.
+Masidy bundles each deployment with `@cloudflare/worker-bundler` and loads it through the Worker Loader binding. Static assets are served by SpaceDO, while backend requests and WebSockets are forwarded to the generated `App` Durable Object Facet. Each Facet has isolated SQLite storage that users can inspect and reset.
 
 ### Files and version history
 
-SpaceDO is the workspace and file layer. Cloudflare Artifacts is the git and version-history layer. Rollback restores a selected commit into the current branch, creates a new commit, and redeploys without rewriting history.
+SpaceDO is the workspace and file layer. When Artifacts are enabled, Cloudflare Artifacts stores durable git history; otherwise, the default SQLite workspace filesystem stores it. Rollback restores a selected tree, creates a new commit on the current branch, and redeploys without rewriting history.
 
 ## Agent workflow
 
 1. **Understand**: Read the request and ask structured questions when important details are missing.
 2. **Build**: Create and edit files in the SpaceDO workspace.
-3. **Save**: Record coherent restore points in Cloudflare Artifacts.
+3. **Save**: Record coherent restore points in the configured version-history backend.
 4. **Deploy**: Commit and bundle the current branch into a Dynamic Worker preview.
 5. **Verify**: Inspect the live preview and browser console output.
 6. **Repair**: Fix build or runtime errors and repeat the deploy-and-verify loop.
 7. **Stream**: Continuously surface output, tool calls, files, and preview status in the UI.
 
-## Deploy your own VibeSDK
+## Self-host Masidy
 
-The fastest way to deploy is the Deploy to Cloudflare flow:
-
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/vibesdk)
-
-You will need:
+For a production deployment you will need:
 
 - A Cloudflare account with the required Workers features enabled.
 - A Workers Paid plan and Workers for Platforms access for production app previews.
-- A Cloudflare API token with access to the resources created by setup.
-- Credentials for at least one supported model provider, unless you use provider keys stored in AI Gateway.
-- A custom domain for production, including wildcard DNS and Advanced Certificate Manager when required by your subdomain layout.
+- A Cloudflare API token with permissions for the resources created by setup.
+- Credentials for at least one supported model provider, or provider credentials configured in AI Gateway.
+- A custom domain and DNS configuration for production app URLs.
 
-Authentication providers, model providers, and export integrations are optional and configuration-dependent. See the [complete setup guide](docs/setup.md) for current permissions, DNS, AI Gateway, provider, OAuth, and production configuration.
+Authentication providers and optional integrations depend on your deployment. See the [setup guide](docs/setup.md) for Cloudflare permissions, DNS, AI Gateway, provider, OAuth, local, and production configuration.
+
+The repository is [masidyai/vibesdk-production](https://github.com/masidyai/vibesdk-production). Follow the setup guide before deploying; the one-click Cloudflare template for the upstream VibeSDK is not a deployment path for this repository.
+
+## Documentation map
+
+- [Developer guide](docs/development-guide.md) — source map, architecture, key flows, change paths, testing, and contributor workflow.
+- [Setup guide](docs/setup.md) — local setup, Cloudflare resources, configuration, troubleshooting, and deployment.
+- [Current architecture notes](docs/llm.md#current-architecture) — concise Think/SpaceDO/preview overview. The remainder is explicitly marked as historical.
+- [Architecture diagrams](docs/architecture-diagrams.md) — current diagram followed by clearly labeled legacy diagrams.
+- [Usage-limit UI invariants](docs/usage-limits-ui.md) — required reading before changing credits, limits, or related popups.
+- [Space package guide](space/README.md) — reusable workspace/preview package.
+- [SDK guide](sdk/README.md) — TypeScript SDK usage and tests.
+- [Postman collection notes](docs/POSTMAN_COLLECTION_README.md) — legacy API collection; verify endpoints against current routes before relying on examples.
 
 ## Local development
 
 ### Prerequisites
 
-- Node.js 18 or later
+- Node.js 22 or later
 - [Bun](https://bun.sh/)
 - A Cloudflare account and API token
 
 ### Quick start
 
 ```bash
-git clone https://github.com/cloudflare/vibesdk.git
-cd vibesdk
+git clone https://github.com/masidyai/vibesdk-production.git
+cd vibesdk-production
 bun install
 bun run setup
 bun run dev
 ```
 
-Open `http://localhost:5173`. The setup script configures local and production environments, Cloudflare resources, AI Gateway and model providers, authentication, and database migrations.
+Open `http://localhost:5173`. `bun run dev` starts the React app and Worker together through the Cloudflare Vite plugin. `bun run setup` interactively bootstraps local configuration and Cloudflare resources; details and manual setup options are in the [setup guide](docs/setup.md).
 
-For all setup options and troubleshooting, read [`docs/setup.md`](docs/setup.md).
+Do not commit `.dev.vars`, `.prod.vars`, or other environment files containing credentials.
 
 ### Feature toggles
 
-Feature settings are dashboard-managed rather than committed in `wrangler.jsonc`, so production values survive deploys through `keep_vars: true`. Set them in the Cloudflare dashboard for each deployed environment, or in `.dev.vars` for local development. Unset values default to off unless noted otherwise: `ENABLE_ARTIFACTS`, `ENABLE_READ_REPLICAS`, `ENABLE_CLOUDFLARE_LIMITS`, `ENABLE_USER_ACCOUNT_DEPLOY`, `ALLOWED_EMAIL`, `USE_CLOUDFLARE_IMAGES`, and `USE_TUNNEL_FOR_PREVIEW`; `ENABLE_EMAIL_AUTH` defaults to on. `ALLOCATION_STRATEGY` uses its normal default when unset. See the [feature-toggle setup reference](docs/setup.md#dashboard-managed-feature-toggles) for dependencies and behavior.
+Feature flags and their defaults are documented in the [setup guide](docs/setup.md#dashboard-managed-feature-toggles). Do not add credentials or dashboard-managed production settings to committed Wrangler configuration.
 
 ### Development commands
 
 | Command | Purpose |
 |---|---|
-| `bun run dev` | Start the frontend development server |
+| `bun run dev` | Start the React frontend and Worker together |
 | `bun run dev:browser` | Start the optional local browser sidecar used for console-log inspection |
 | `bun run build` | Build SpaceDO and the Vite application |
 | `bun run typecheck` | Run TypeScript type checking |
 | `bun run lint` | Run ESLint |
-| `bun run test` | Run the test suite |
+| `bun run test` | Run the root Vitest suite (does not include SDK tests) |
+| `bun run --cwd sdk test` | Run SDK unit tests |
 | `bun run test:watch` | Run tests in watch mode |
 | `bun run deploy` | Build, migrate, and deploy using `.prod.vars` |
 
+`bun run build` does not typecheck; run `bun run typecheck` separately. Root linting does not lint every workspace/package or test file. See [the developer guide](docs/development-guide.md#verification) for the right checks by package.
+
 ## Security and isolation
 
-- **Project isolation**: Each app maps to its own ThinkAgent Durable Object, SpaceDO workspace, Artifacts repository, and generated application Facet.
+- **Project isolation**: Each build session has an agent Durable Object and SpaceDO workspace; generated applications have their own Facet. Artifacts repositories are used when the optional binding is enabled.
 - **Tool boundaries**: Think uses explicit workspace and product tools; workspace bash access is disabled.
 - **Application data isolation**: Each generated application stores its data in its own SQLite-backed Durable Object Facet.
 - **Preview authorization**: Preview URLs use signed, branch-scoped access.
 - **Secret handling**: Provider and platform credentials flow through configured Cloudflare services and bindings.
-- **Reversible changes**: Artifacts-backed restore points make deployed changes recoverable without deleting history.
+- **Reversible changes**: Restore points make deployed changes recoverable without rewriting history, using the configured SpaceDO history backend.
 
 ## Troubleshooting
 
@@ -144,20 +155,21 @@ Feature settings are dashboard-managed rather than committed in `wrangler.jsonc`
 - **Database migrations fail**: Check D1 access and API-token permissions, then retry after newly provisioned resources become available.
 - **Required variables are missing**: Verify `JWT_SECRET`, Cloudflare account credentials, AI Gateway settings, and credentials for every enabled provider or integration.
 
-More diagnostics are available in the [setup guide](docs/setup.md). For help, use [GitHub issues](https://github.com/cloudflare/vibesdk/issues), [GitHub discussions](https://github.com/cloudflare/vibesdk/discussions), or the [Cloudflare Developers Discord](https://discord.gg/cloudflaredev).
+More diagnostics are available in the [setup guide](docs/setup.md). For repository issues, use [Masidy's GitHub issues](https://github.com/masidyai/vibesdk-production/issues).
 
 ## Contributing
 
 1. Fork and clone the repository.
 2. Run `bun install` and `bun run setup`.
-3. Make focused changes that follow [`AGENTS.md`](AGENTS.md).
-4. Run `bun run typecheck`, `bun run lint`, and `bun run test`.
-5. Open a pull request describing the change and how you validated it.
+3. Read [`AGENTS.md`](AGENTS.md) and the [developer guide](docs/development-guide.md).
+4. Make a focused change and update directly related documentation.
+5. Run checks for every package you changed, as described in the [verification guide](docs/development-guide.md#verification).
+6. Open a pull request describing the change and how you validated it.
 
 ## Resources
 
-- [VibeSDK demo](https://build.cloudflare.dev)
-- [VibeSDK setup guide](docs/setup.md)
+- [Masidy](https://masidy.dev)
+- [Masidy setup guide](docs/setup.md)
 - [Cloudflare Workers](https://developers.cloudflare.com/workers/)
 - [Cloudflare Agents](https://developers.cloudflare.com/agents/)
 - [Durable Objects](https://developers.cloudflare.com/durable-objects/)
@@ -167,4 +179,4 @@ More diagnostics are available in the [setup guide](docs/setup.md). For help, us
 
 ## License
 
-VibeSDK is available under the [MIT License](LICENSE).
+Masidy is available under the [MIT License](LICENSE).
