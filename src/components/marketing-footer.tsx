@@ -19,7 +19,7 @@ export function MarketingFooter() {
 				>
 					Masidy
 				</Link>
-				<nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+				<nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
 					{links.map(({ to, label }) => (
 						<Link
 							key={to}
@@ -29,6 +29,12 @@ export function MarketingFooter() {
 							{label}
 						</Link>
 					))}
+					<a
+						href="mailto:support@ragabsadek.com"
+						className="break-all text-sm text-kumo-subtle transition-colors hover:text-kumo-strong"
+					>
+						support@ragabsadek.com
+					</a>
 				</nav>
 				<span className="text-xs text-kumo-subtle">
 					{t('footerSlogan')}

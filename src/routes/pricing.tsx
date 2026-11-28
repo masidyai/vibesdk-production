@@ -58,7 +58,7 @@ export default function PricingPage() {
 		}).format(amountCents / 100);
 
 	return (
-		<div className="min-h-screen bg-kumo-canvas">
+		<div className="min-h-screen overflow-x-hidden bg-kumo-canvas">
 			<title>{t('footerPricing')} - Masidy</title>
 			<main className="container mx-auto max-w-5xl px-4 py-10 sm:py-16">
 				<div className="mx-auto mb-10 max-w-2xl text-center">
@@ -109,6 +109,46 @@ export default function PricingPage() {
 				<p className="mt-8 text-center text-sm text-kumo-subtle">
 					{t('walletNoSubscription')}
 				</p>
+
+				<section className="mx-auto mt-14 max-w-4xl border-t border-kumo-line pt-10 sm:mt-16 sm:pt-12">
+					<h2 className="mb-6 text-center text-2xl font-semibold tracking-tight text-kumo-strong">
+						{t('pricingFaqTitle')}
+					</h2>
+					<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+						<div className="rounded-2xl border border-kumo-line bg-kumo-base p-5">
+							<h3 className="text-sm font-semibold text-kumo-strong">
+								{t('pricingFaqCreditQuestion')}
+							</h3>
+							<p className="mt-2 text-sm leading-relaxed text-kumo-subtle">
+								{t('pricingFaqCreditAnswer')}
+							</p>
+						</div>
+						<div className="rounded-2xl border border-kumo-line bg-kumo-base p-5">
+							<h3 className="text-sm font-semibold text-kumo-strong">
+								{t('pricingFaqRolloverQuestion')}
+							</h3>
+							<p className="mt-2 text-sm leading-relaxed text-kumo-subtle">
+								{t('pricingFaqRolloverAnswer')}
+							</p>
+						</div>
+						<div className="rounded-2xl border border-kumo-line bg-kumo-base p-5">
+							<h3 className="text-sm font-semibold text-kumo-strong">
+								{t('pricingFaqFeaturesQuestion')}
+							</h3>
+							<p className="mt-2 text-sm leading-relaxed text-kumo-subtle">
+								{t('pricingFaqFeaturesAnswer')}
+							</p>
+						</div>
+						<div className="rounded-2xl border border-kumo-line bg-kumo-base p-5">
+							<h3 className="text-sm font-semibold text-kumo-strong">
+								{t('pricingFaqCancelQuestion')}
+							</h3>
+							<p className="mt-2 text-sm leading-relaxed text-kumo-subtle">
+								{t('pricingFaqCancelAnswer')}
+							</p>
+						</div>
+					</div>
+				</section>
 			</main>
 			<MarketingFooter />
 		</div>

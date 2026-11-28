@@ -30,14 +30,14 @@ export default function AboutPage() {
 	const { t } = useLocalization();
 
 	return (
-		<div className="min-h-full bg-kumo-canvas">
+		<div className="min-h-full overflow-x-hidden bg-kumo-canvas">
 			<title>{t('aboutEyebrow')}</title>
-			<main className="mx-auto max-w-5xl px-5 py-16 sm:px-8 sm:py-24">
+			<main className="mx-auto max-w-5xl px-4 py-12 sm:px-8 sm:py-24">
 				<header className="mx-auto max-w-3xl text-center">
 					<p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-kumo-brand">
 						{t('aboutEyebrow')}
 					</p>
-					<h1 className="text-4xl font-semibold tracking-tight text-kumo-strong sm:text-6xl">
+					<h1 className="text-3xl font-semibold tracking-tight text-kumo-strong sm:text-6xl">
 						{t('aboutTitle')}
 					</h1>
 					<p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-kumo-subtle sm:text-lg">

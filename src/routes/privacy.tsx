@@ -53,7 +53,7 @@ export default function PrivacyPage() {
 	const { t } = useLocalization();
 
 	return (
-		<div className="min-h-screen bg-kumo-canvas">
+		<div className="min-h-screen overflow-x-hidden bg-kumo-canvas">
 			<title>{t('legalPrivacyTitle')} - Masidy</title>
 			<main className="container mx-auto max-w-3xl px-4 py-12 pb-24">
 				<div className="mb-10">
