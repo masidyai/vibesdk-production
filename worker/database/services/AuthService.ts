@@ -10,6 +10,7 @@ import { generateSecureToken } from '../../utils/cryptoUtils';
 import { ResendService } from '../../services/email/ResendService';
 import { SessionService } from './SessionService';
 import { ApiKeyService } from './ApiKeyService';
+import { WalletService } from './WalletService';
 import { PasswordService } from '../../utils/passwordService';
 import { GoogleOAuthProvider } from '../../services/oauth/google';
 import { GitHubOAuthProvider } from '../../services/oauth/github';
@@ -178,6 +179,9 @@ export class AuthService extends BaseService {
             
             // Log successful registration
             await this.logAuthAttempt(data.email, 'register', true, request);
+            await new WalletService(this.env)
+                .grantStarterCredit(userId, data.email, request.headers.get('cf-connecting-ip'))
+                .catch(() => false);
             logger.info('User registered and logged in directly', { userId, email: data.email });
             
             // Create session and tokens immediately (log user in after registration)
@@ -543,7 +547,7 @@ export class AuthService extends BaseService {
             enforceAllowedEmail(this.env, oauthUserInfo.email, 'oauth');
 
             // Find or create user
-            const user = await this.findOrCreateOAuthUser(provider, oauthUserInfo);
+            const user = await this.findOrCreateOAuthUser(provider, oauthUserInfo, request);
             
             // Create session
             const { accessToken: sessionAccessToken, session } = await this.sessionService.createSession(
@@ -594,7 +598,8 @@ export class AuthService extends BaseService {
      */
     private async findOrCreateOAuthUser(
         provider: OAuthProvider,
-        oauthUserInfo: OAuthUserInfo
+        oauthUserInfo: OAuthUserInfo,
+        request?: Request
     ): Promise<schema.User> {
         // Fail closed unless the provider asserts the email is verified.
         if (oauthUserInfo.emailVerified !== true) {
@@ -674,7 +679,7 @@ export class AuthService extends BaseService {
         }
 
         // 3. Brand-new identity: create the user and its first identity row.
-        return this.createOAuthUser(provider, oauthUserInfo);
+        return this.createOAuthUser(provider, oauthUserInfo, request);
     }
 
     /**
@@ -683,7 +688,8 @@ export class AuthService extends BaseService {
      */
     private async createOAuthUser(
         provider: OAuthProvider,
-        oauthUserInfo: OAuthUserInfo
+        oauthUserInfo: OAuthUserInfo,
+        request?: Request
     ): Promise<schema.User> {
         const userId = generateId();
         const now = new Date();
@@ -711,6 +717,10 @@ export class AuthService extends BaseService {
             createdAt: now,
             updatedAt: now
         });
+
+        await new WalletService(this.env)
+            .grantStarterCredit(userId, email, request?.headers.get('cf-connecting-ip'))
+            .catch(() => false);
 
         const user = await this.database
             .select()
