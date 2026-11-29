@@ -180,6 +180,63 @@ export function PromptBox({
 		}
 	};
 
+	const handlePaste = (e: React.ClipboardEvent) => {
+		const clipboardData = e.clipboardData;
+		if (!clipboardData) return;
+
+		const items = clipboardData.items;
+		const pastedFiles: File[] = [];
+
+		if (items) {
+			for (let i = 0; i < items.length; i++) {
+				const item = items[i];
+				if (item.kind === 'file') {
+					const file = item.getAsFile();
+					if (file) {
+						const fileName =
+							file.name && file.name !== 'blob'
+								? file.name
+								: `screenshot-${Date.now()}.png`;
+						pastedFiles.push(
+							new File([file], fileName, {
+								type: file.type || 'image/png',
+								lastModified: Date.now(),
+							}),
+						);
+					}
+				}
+			}
+		} else if (clipboardData.files && clipboardData.files.length > 0) {
+			pastedFiles.push(...Array.from(clipboardData.files));
+		}
+
+		if (pastedFiles.length > 0) {
+			const hasImagesOrAttachments = pastedFiles.some(
+				(f) =>
+					f.type.startsWith('image/') ||
+					f.type.startsWith('audio/') ||
+					/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name) ||
+					f.size > 0,
+			);
+
+			if (hasImagesOrAttachments) {
+				e.preventDefault();
+				if (onAddFiles) {
+					onAddFiles(pastedFiles);
+				} else {
+					const imageFiles = pastedFiles.filter(
+						(f) =>
+							f.type.startsWith('image/') ||
+							/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name),
+					);
+					if (imageFiles.length > 0) {
+						onAddImages(imageFiles);
+					}
+				}
+			}
+		}
+	};
+
 	const isCompact = variant === 'compact';
 	const maxHeight = isCompact ? 120 : 300;
 	const borderRadius = isCompact ? 12 : 18;
@@ -298,7 +355,7 @@ export function PromptBox({
 					onConnectCloudflare={onConnectCloudflare}
 				>
 					<div className="min-h-10 rounded-xl transition-all duration-200 bg-bg-4 dark:bg-kumo-elevated border box-border">
-						<form ref={formRef} onSubmit={handleSubmit}>
+						<form ref={formRef} onSubmit={handleSubmit} onPaste={handlePaste}>
 							<div className="relative flex flex-col">
 								{dragOverlay}
 								{(images.length > 0 || attachedFiles.length > 0) && (
@@ -320,6 +377,7 @@ export function PromptBox({
 										autoResize(e.currentTarget);
 									}}
 									onKeyDown={handleKeyDown}
+									onPaste={handlePaste}
 									disabled={disabled}
 									placeholder={resolvedPlaceholder}
 									rows={1}
@@ -398,6 +456,7 @@ export function PromptBox({
 				<form
 					ref={formRef}
 					onSubmit={handleSubmit}
+					onPaste={handlePaste}
 					className="flex z-10 flex-col w-full min-h-[136px] bg-bg-4 ring-0 dark:bg-kumo-elevated rounded-[18px] p-4 transition-all duration-200"
 				>
 					<div
@@ -424,6 +483,7 @@ export function PromptBox({
 								handleTextChange(e.target.value);
 								autoResize(e.currentTarget);
 							}}
+							onPaste={handlePaste}
 							onInput={(e) =>
 								autoResize(
 									e.currentTarget as HTMLTextAreaElement,

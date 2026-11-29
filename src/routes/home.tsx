@@ -138,6 +138,56 @@ export default function Home() {
 		},
 	});
 
+	useEffect(() => {
+		const handleWindowPaste = (e: ClipboardEvent) => {
+			const target = e.target as HTMLElement | null;
+			if (
+				target?.tagName === 'INPUT' ||
+				target?.tagName === 'TEXTAREA' ||
+				target?.isContentEditable
+			) {
+				return;
+			}
+
+			const clipboardData = e.clipboardData;
+			if (!clipboardData) return;
+
+			const items = clipboardData.items;
+			const pastedFiles: File[] = [];
+
+			if (items) {
+				for (let i = 0; i < items.length; i++) {
+					const item = items[i];
+					if (item.kind === 'file') {
+						const file = item.getAsFile();
+						if (file) {
+							const fileName =
+								file.name && file.name !== 'blob'
+									? file.name
+									: `screenshot-${Date.now()}.png`;
+							pastedFiles.push(
+								new File([file], fileName, {
+									type: file.type || 'image/png',
+									lastModified: Date.now(),
+								}),
+							);
+						}
+					}
+				}
+			} else if (clipboardData.files && clipboardData.files.length > 0) {
+				pastedFiles.push(...Array.from(clipboardData.files));
+			}
+
+			if (pastedFiles.length > 0) {
+				e.preventDefault();
+				void addFiles(pastedFiles);
+			}
+		};
+
+		window.addEventListener('paste', handleWindowPaste);
+		return () => window.removeEventListener('paste', handleWindowPaste);
+	}, [addFiles]);
+
 	const placeholderPhrases = useMemo(
 		() => [
 			t('placeholderPortfolio'),
