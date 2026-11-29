@@ -3,7 +3,7 @@ import { MonacoEditor } from '@/components/monaco-editor/lazy-monaco-editor';
 import { AppLoadingSkeleton } from '@/components/shared/AppLoadingSkeleton';
 import { FloatingBackgroundIcons } from '@/components/shared/FloatingBackgroundIcons';
 import { GitCloneModal } from '@/components/shared/GitCloneModal';
-import { CustomDomainPanel } from '@/components/custom-domain-panel';
+import { CustomDomainModal } from '@/components/custom-domain-modal';
 import {
 	useApp,
 	useAppPreviewToken,
@@ -104,6 +104,7 @@ export default function AppView() {
 	const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 	const [deleteError, setDeleteError] = useState<string>();
 	const [isGitCloneModalOpen, setIsGitCloneModalOpen] = useState(false);
+	const [isCustomDomainModalOpen, setIsCustomDomainModalOpen] = useState(false);
 	const [activeFilePath, setActiveFilePath] = useState<string>();
 	const previewIframeRef = useRef<HTMLIFrameElement>(null);
 	const autoDeployAppIdRef = useRef<string | undefined>(undefined);
@@ -1089,9 +1090,12 @@ export default function AppView() {
 			)}
 
 			{isOwner && (
-				<div className="fixed bottom-4 right-4 w-96 z-50 hidden">
-					<CustomDomainPanel appId={app.id} />
-				</div>
+				<CustomDomainModal
+					open={isCustomDomainModalOpen}
+					onOpenChange={setIsCustomDomainModalOpen}
+					appId={app.id}
+					appTitle={app.title}
+				/>
 			)}
 
 			<GitCloneModal

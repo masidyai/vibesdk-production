@@ -38,6 +38,7 @@ import {
 import { UserMessage, AIMessage } from './components/messages';
 import { PhaseTimeline } from './components/phase-timeline';
 import { type DebugMessage } from './components/debug-panel';
+import { CustomDomainModal } from '@/components/custom-domain-modal';
 import { DeploymentControls } from './components/deployment-controls';
 import { useChat } from './hooks/use-chat';
 import {
@@ -364,6 +365,7 @@ function ChatSession() {
 
 	const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
 	const [isGitCloneModalOpen, setIsGitCloneModalOpen] = useState(false);
+	const [isCustomDomainModalOpen, setIsCustomDomainModalOpen] = useState(false);
 
 	// Deploy target for think apps: user-account deploys are gated behind the
 	// platform's ENABLE_USER_ACCOUNT_DEPLOY flag (surfaced via capabilities).
@@ -481,7 +483,7 @@ function ChatSession() {
 						<Button
 							variant="secondary"
 							size="sm"
-							onClick={() => navigate(`/app/${app.id}`)}
+							onClick={() => setIsCustomDomainModalOpen(true)}
 							icon={<Globe className="size-3.5" />}
 							title="Manage project, custom domains, and settings"
 						>
@@ -505,7 +507,7 @@ function ChatSession() {
 								{isOwner && (
 									<DropdownMenu.Item
 										icon={Globe}
-										onClick={() => navigate(`/app/${app.id}`)}
+										onClick={() => setIsCustomDomainModalOpen(true)}
 									>
 										Settings & Domains
 									</DropdownMenu.Item>
@@ -1622,6 +1624,15 @@ function ChatSession() {
 					onGitCloneModalChange={setIsGitCloneModalOpen}
 					user={user}
 				/>
+
+				{app && (
+					<CustomDomainModal
+						open={isCustomDomainModalOpen}
+						onOpenChange={setIsCustomDomainModalOpen}
+						appId={app.id}
+						appTitle={app.title}
+					/>
+				)}
 
 				{/* Usage limit dialogs */}
 				{showLimitDialog}
