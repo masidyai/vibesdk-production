@@ -280,7 +280,7 @@ function createForbiddenResponse(message: string): Response {
  */
 export async function checkAppOwnership(user: AuthUser, params: Record<string, string>, env: Env): Promise<boolean> {
     try {
-        const agentId = params.agentId || params.id;
+        const agentId = params.appId || params.agentId || params.id;
         if (!agentId) {
             return false;
         }

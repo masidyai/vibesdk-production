@@ -17,7 +17,7 @@ export class CustomDomainController extends BaseController {
         const user = routeContext.user;
         if (!user) return CustomDomainController.createErrorResponse('Unauthorized', 401);
 
-        const appId = routeContext.pathParams.appId;
+        const appId = routeContext.pathParams.appId || routeContext.pathParams.id;
         const svc = new CustomDomainService(env);
         const domains = await svc.getDomainsForApp(appId);
         return CustomDomainController.createSuccessResponse({ domains });
@@ -30,7 +30,7 @@ export class CustomDomainController extends BaseController {
         const user = routeContext.user;
         if (!user) return CustomDomainController.createErrorResponse('Unauthorized', 401);
 
-        const appId = routeContext.pathParams.appId;
+        const appId = routeContext.pathParams.appId || routeContext.pathParams.id;
 
         // Verify ownership
         const appService = new AppService(env);
