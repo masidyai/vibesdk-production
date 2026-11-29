@@ -7,6 +7,7 @@ import {
 	LockKeyIcon,
 	MagnifyingGlassIcon,
 	PlusIcon,
+	SquaresFourIcon,
 	UsersThreeIcon,
 } from '@phosphor-icons/react';
 import { isValid } from 'date-fns';
@@ -390,6 +391,23 @@ export function AppSidebar() {
 							>
 								{t('discover')}
 							</Sidebar.MenuButton>
+
+							{user && (
+								<Sidebar.MenuButton
+									active={pathname === '/apps'}
+									icon={
+										<SquaresFourIcon
+											weight="duotone"
+											className="size-4 -mr-1"
+										/>
+									}
+									id="my-apps-link"
+									tooltip={t('myAppsTitle')}
+									onClick={() => navigate('/apps')}
+								>
+									{t('myAppsTitle')}
+								</Sidebar.MenuButton>
+							)}
 						</Sidebar.Menu>
 
 						{user && (

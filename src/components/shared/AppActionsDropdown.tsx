@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { DotsThreeVertical, Trash } from '@phosphor-icons/react';
+import { useNavigate } from 'react-router';
+import { DotsThreeVertical, Globe, Trash } from '@phosphor-icons/react';
 import { Button, DeleteResource, DropdownMenu } from '@cloudflare/kumo';
 import { apiClient } from '@/lib/api-client';
 import { toast } from 'sonner';
@@ -24,6 +25,7 @@ export function AppActionsDropdown({
   size = 'icon',
   showOnHover = false
 }: AppActionsDropdownProps) {
+  const navigate = useNavigate();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
@@ -77,6 +79,16 @@ export function AppActionsDropdown({
           }
         />
         <DropdownMenu.Content align="start">
+          <DropdownMenu.Item
+            icon={Globe}
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              navigate(`/app/${appId}`);
+            }}
+          >
+            Settings & Domains
+          </DropdownMenu.Item>
           <DropdownMenu.Item
             icon={Trash}
             variant="danger"

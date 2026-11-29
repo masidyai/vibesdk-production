@@ -477,6 +477,17 @@ function ChatSession() {
 						<span className="hidden sm:inline">View public preview</span>
 						</Button>
 					)}
+					{isOwner && (
+						<Button
+							variant="secondary"
+							size="sm"
+							onClick={() => navigate(`/app/${app.id}`)}
+							icon={<Globe className="size-3.5" />}
+							title="Manage project, custom domains, and settings"
+						>
+							<span className="hidden sm:inline">Settings & Domains</span>
+						</Button>
+					)}
 					{app && (
 						<DropdownMenu>
 							<DropdownMenu.Trigger
@@ -491,6 +502,14 @@ function ChatSession() {
 								}
 							/>
 							<DropdownMenu.Content align="end">
+								{isOwner && (
+									<DropdownMenu.Item
+										icon={Globe}
+										onClick={() => navigate(`/app/${app.id}`)}
+									>
+										Settings & Domains
+									</DropdownMenu.Item>
+								)}
 								<DropdownMenu.Item
 									icon={BookmarkSimpleIcon}
 									onClick={() => {
