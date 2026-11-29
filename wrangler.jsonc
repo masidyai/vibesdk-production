@@ -34,6 +34,9 @@
     "version_metadata": {
         "binding": "CF_VERSION_METADATA"
     },
+	"triggers": {
+		"crons": ["*/5 * * * *"]
+	},
 	"assets": {
 		"directory": "dist/client",
 		"not_found_handling": "single-page-application",

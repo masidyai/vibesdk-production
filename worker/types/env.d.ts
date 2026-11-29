@@ -37,5 +37,8 @@ declare namespace Cloudflare {
 		SANDBOX_SERVICE_URL: string;
 		SENTRY_DSN: string;
 		SERPAPI_KEY: string;
+		CLOUDFLARE_SAAS_TOKEN?: string;
+		CLOUDFLARE_API_TOKEN?: string;
+		CF_WEBHOOK_SECRET?: string;
 	}
 }

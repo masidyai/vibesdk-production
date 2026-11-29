@@ -20,6 +20,9 @@ import { setupAiRoutes } from './aiRoutes';
 import { Hono } from "hono";
 import { AppEnv } from "../../types/appenv";
 import { setupStatusRoutes } from './statusRoutes';
+import { adaptController } from '../honoAdapter';
+import { AuthConfig, setAuthLevel } from '../../middleware/auth/routeAuth';
+import { CustomDomainController } from '../controllers/customDomain/controller';
 
 export function setupRoutes(app: Hono<AppEnv>): void {
     // Health check route
@@ -83,4 +86,16 @@ export function setupRoutes(app: Hono<AppEnv>): void {
     setupLimitsRoutes(app);
     setupBillingRoutes(app);
     setupAiRoutes(app);
+
+    // Cloudflare Custom Hostname webhooks (public - validated via cf-webhook-auth header)
+    app.post(
+        '/api/webhooks/cloudflare-custom-hostname',
+        setAuthLevel(AuthConfig.public),
+        adaptController(CustomDomainController, CustomDomainController.handleWebhook),
+    );
+    app.post(
+        '/api/webhooks/cloudflare',
+        setAuthLevel(AuthConfig.public),
+        adaptController(CustomDomainController, CustomDomainController.handleWebhook),
+    );
 }

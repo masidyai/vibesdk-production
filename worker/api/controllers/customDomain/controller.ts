@@ -5,6 +5,8 @@ import { BaseController } from '../baseController';
 import type { RouteContext } from '../../types/route-context';
 import { CustomDomainService } from '../../../database/services/CustomDomainService';
 import { AppService } from '../../../database';
+import { handleWebhook } from '../../../services/custom-domains/webhook';
+import { FALLBACK_ORIGIN } from '../../../services/custom-domains/custom-domains';
 
 export class CustomDomainController extends BaseController {
 
@@ -43,16 +45,16 @@ export class CustomDomainController extends BaseController {
 
         try {
             const svc = new CustomDomainService(env);
-            const record = await svc.addDomain(appId, user.id, domain);
-            const customDomain = (env as { CUSTOM_DOMAIN?: string }).CUSTOM_DOMAIN ?? 'masidy.dev';
+            const { domain: record, instructions: cfInstructions } = await svc.addDomain(appId, user.id, domain);
+
             return CustomDomainController.createSuccessResponse({
                 domain: record,
                 instructions: {
                     cname: {
                         type: 'CNAME',
                         host: record.domain,
-                        value: customDomain,
-                        description: `Add a CNAME record pointing ${record.domain} → ${customDomain}`,
+                        value: FALLBACK_ORIGIN,
+                        description: `Add a CNAME record pointing ${record.domain} → ${FALLBACK_ORIGIN}`,
                     },
                     txt: {
                         type: 'TXT',
@@ -60,6 +62,7 @@ export class CustomDomainController extends BaseController {
                         value: record.verificationToken,
                         description: 'Or add this TXT record to verify ownership',
                     },
+                    details: cfInstructions,
                 },
             });
         } catch (error) {
@@ -96,5 +99,20 @@ export class CustomDomainController extends BaseController {
         const ok = await svc.removeDomain(domainId, user.id);
         if (!ok) return CustomDomainController.createErrorResponse('Domain not found', 404);
         return CustomDomainController.createSuccessResponse({ message: 'Domain removed' });
+    }
+
+    /** POST /api/webhooks/cloudflare-custom-hostname */
+    static async handleWebhook(
+        request: Request, env: Env, _ctx: ExecutionContext, _routeContext: RouteContext,
+    ): Promise<Response> {
+        const token = env.CLOUDFLARE_SAAS_TOKEN || env.CLOUDFLARE_API_TOKEN;
+        const secret = env.CF_WEBHOOK_SECRET;
+
+        if (!token || !secret) {
+            return new Response('Webhook receiver not configured (missing token or secret)', { status: 500 });
+        }
+
+        const svc = new CustomDomainService(env);
+        return handleWebhook(request, { CLOUDFLARE_SAAS_TOKEN: token, CF_WEBHOOK_SECRET: secret }, svc);
     }
 }

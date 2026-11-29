@@ -15,6 +15,9 @@ import {
 } from './api/handlers/space-preview';
 import { getAgentStub } from './agents';
 import { AppService } from './database/services/AppService';
+import { CustomDomainService } from './database/services/CustomDomainService';
+import { isDcvRequest } from './services/custom-domains/worker-guard';
+import { runPollCycle } from './services/custom-domains/poll';
 import {
 	buildOwnerPreviewCookie,
 	readOwnerPreviewCookie,
@@ -154,24 +157,31 @@ async function handleUserAppRequest(request: Request, env: Env): Promise<Respons
 
 	// 2. If sandbox misses, attempt to dispatch to a deployed worker.
 	logger.info(`Sandbox miss for ${hostname}, attempting dispatch to permanent worker.`);
+	return dispatchToDeployedWorker(request, env, subdomain, url);
+}
+
+/**
+ * Dispatches an incoming request to a deployed worker in the dispatch namespace.
+ */
+async function dispatchToDeployedWorker(
+	request: Request,
+	env: Env,
+	deploymentId: string,
+	url: URL,
+): Promise<Response> {
 	if (!isDispatcherAvailable(env)) {
-		logger.warn(`Dispatcher not available, cannot serve: ${hostname}`);
+		logger.warn(`Dispatcher not available, cannot serve deployment: ${deploymentId}`);
 		return new Response('This application is not currently available.', { status: 404 });
 	}
 
-	// Extract the app name (e.g., "xyz" from "xyz.build.cloudflare.dev").
-	// This subdomain equals the app's `deploymentId`.
-	const appName = subdomain;
-
 	// --- Visibility gate: private deployed apps are reachable by the owner only ---
 	// Consult the app's CURRENT visibility on every dispatch request (primary DB,
-	// no cache) so a public->private toggle takes effect within ~1s. Without this,
-	// toggling an app private still left the deployed worker URL publicly served.
+	// no cache) so a public->private toggle takes effect within ~1s.
 	const appService = new AppService(env);
-	const ownership = await appService.getAppOwnershipByDeploymentId(appName);
+	const ownership = await appService.getAppOwnershipByDeploymentId(deploymentId);
 	if (!ownership) {
 		// Fail closed: no owning app row for this deployment id.
-		logger.warn(`No app found for deployment '${appName}', refusing dispatch.`);
+		logger.warn(`No app found for deployment '${deploymentId}', refusing dispatch.`);
 		return new Response('This application is not currently available.', { status: 404 });
 	}
 
@@ -185,11 +195,11 @@ async function handleUserAppRequest(request: Request, env: Env): Promise<Respons
 
 		let ownerId: string | null = null;
 		if (queryToken) {
-			ownerId = await verifyOwnerPreviewToken(env, queryToken, appName);
+			ownerId = await verifyOwnerPreviewToken(env, queryToken, deploymentId);
 			if (ownerId) ownerAuthedViaQuery = true;
 		}
 		if (!ownerId && cookieToken) {
-			ownerId = await verifyOwnerPreviewToken(env, cookieToken, appName);
+			ownerId = await verifyOwnerPreviewToken(env, cookieToken, deploymentId);
 		}
 
 		if (!ownerId || ownerId !== ownership.userId) {
@@ -202,15 +212,15 @@ async function handleUserAppRequest(request: Request, env: Env): Promise<Respons
 	const dispatcher = env['DISPATCHER'];
 
 	try {
-		const worker = dispatcher.get(appName);
-		const dispatcherResponse = await worker.fetch(request);
+		const deployedWorker = dispatcher.get(deploymentId);
+		const dispatcherResponse = await deployedWorker.fetch(request);
 
 		// Add headers to identify this as a dispatcher response
 		let headers = new Headers(dispatcherResponse.headers);
 
 		headers.set('X-Preview-Type', 'dispatcher');
-        headers = setOriginControl(env, request, headers);
-        headers.append('Vary', 'Origin');
+		headers = setOriginControl(env, request, headers);
+		headers.append('Vary', 'Origin');
 		headers.set('Access-Control-Expose-Headers', 'X-Preview-Type');
 
 		// Bootstrap the subdomain-scoped owner cookie so subsequent requests
@@ -227,12 +237,38 @@ async function handleUserAppRequest(request: Request, env: Env): Promise<Respons
 			statusText: dispatcherResponse.statusText,
 			headers,
 		});
-	} catch (error: any) {
-		// This block catches errors if the binding doesn't exist or if worker.fetch() fails.
-		logger.warn(`Error dispatching to worker '${appName}': ${error.message}`);
+	} catch (error: unknown) {
+		const errorMessage = error instanceof Error ? error.message : String(error);
+		logger.warn(`Error dispatching to worker '${deploymentId}': ${errorMessage}`);
 
 		return new Response('An error occurred while loading this application.', { status: 500 });
 	}
+}
+
+/**
+ * Handles incoming traffic for customer-configured custom domains (Cloudflare for SaaS).
+ */
+async function handleCustomDomainRequest(request: Request, env: Env): Promise<Response> {
+	const url = new URL(request.url);
+	const host = url.hostname.toLowerCase().split(':')[0];
+	logger.info(`Handling custom domain request for: ${host}`);
+
+	const customDomainService = new CustomDomainService(env);
+	const domainRecord = await customDomainService.getDomainByName(host);
+
+	if (!domainRecord || !domainRecord.verified) {
+		logger.warn(`Custom domain '${host}' is not configured or not verified.`);
+		return new Response('This domain is not configured or pending verification.', { status: 404 });
+	}
+
+	const appService = new AppService(env);
+	const app = await appService.getAppDetails(domainRecord.appId);
+	if (!app || !app.deploymentId) {
+		logger.warn(`Custom domain '${host}' mapped to app '${domainRecord.appId}' without active deployment.`);
+		return new Response('This application has not been deployed yet.', { status: 404 });
+	}
+
+	return dispatchToDeployedWorker(request, env, app.deploymentId, url);
 }
 
 /**
@@ -253,6 +289,12 @@ const worker = {
 
 		const url = new URL(request.url);
 		const { hostname, pathname } = url;
+
+		// 0. DCV pass-through: ACME HTTP-01, PKI, or Cloudflare custom hostname validation challenge.
+		// Cloudflare edge handles certificate validation; do not intercept.
+		if (isDcvRequest(pathname)) {
+			return fetch(request);
+		}
 
 		// 2. Security: Immediately reject any requests made via an IP address.
 		const ipRegex = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
@@ -321,7 +363,26 @@ const worker = {
 			return handleUserAppRequest(request, env);
 		}
 
-		return new Response('Not Found', { status: 404 });
+		// Route 3: Custom Domain Request (e.g., customer domains pointing to service.masidy.dev)
+		return handleCustomDomainRequest(request, env);
+	},
+	async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+		const token = env.CLOUDFLARE_SAAS_TOKEN || env.CLOUDFLARE_API_TOKEN;
+		if (!token) {
+			logger.warn('Custom domain cron poller skipped: CLOUDFLARE_SAAS_TOKEN is not configured');
+			return;
+		}
+		const svc = new CustomDomainService(env);
+		ctx.waitUntil(
+			runPollCycle(token, svc)
+				.then((res) => {
+					logger.info(`Custom domain poll cycle finished: checked ${res.checked}, activated ${res.activated.length}`);
+				})
+				.catch((err: unknown) => {
+					const errorMessage = err instanceof Error ? err.message : String(err);
+					logger.error(`Custom domain poll cycle error: ${errorMessage}`);
+				})
+		);
 	},
 } satisfies ExportedHandler<Env>;
 

@@ -63,19 +63,19 @@ export function AppActionsDropdown({
       <DropdownMenu>
         <DropdownMenu.Trigger
           render={
-          <Button
-            variant={kumoVariant}
-            size={kumoSize}
-            shape="square"
-            aria-label="App actions"
-            className={buttonClasses}
-            onClick={(e) => {
-              e.stopPropagation();
-              e.preventDefault();
-            }}
-          >
-            <DotsThreeVertical className="h-4 w-4" weight="bold" />
-          </Button>
+            <Button
+              variant={kumoVariant}
+              size={kumoSize}
+              shape="square"
+              aria-label="App actions"
+              className={buttonClasses}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
+            >
+              <DotsThreeVertical className="h-4 w-4" weight="bold" />
+            </Button>
           }
         />
         <DropdownMenu.Content align="start">
