@@ -121,9 +121,10 @@ export default function AppView() {
 		setDeploymentProgress('');
 		autoDeployAppIdRef.current = undefined;
 		setThinkPreviewUrl(undefined);
-		setActiveTab('preview');
+		const initialTab = searchParams.get('tab') || (searchParams.get('domains') === '1' ? 'domains' : 'preview');
+		setActiveTab(initialTab);
 		setActiveFilePath(undefined);
-	}, [id]);
+	}, [id, searchParams]);
 
 	const needsOwnerPreviewToken =
 		!!app &&
@@ -556,6 +557,14 @@ export default function AppView() {
 					{isSignedIn && isOwner && (
 						<>
 							<Button
+								variant="secondary"
+								size="sm"
+								icon={<Globe className="size-3.5" />}
+								onClick={() => setActiveTab('domains')}
+							>
+								Settings & Domains
+							</Button>
+							<Button
 								variant="primary"
 								size="sm"
 								icon={
@@ -584,6 +593,12 @@ export default function AppView() {
 									}
 								/>
 								<DropdownMenu.Content align="end">
+									<DropdownMenu.Item
+										icon={Globe}
+										onClick={() => setActiveTab('domains')}
+									>
+										Settings & Domains
+									</DropdownMenu.Item>
 									<DropdownMenu.Item
 										icon={TrashIcon}
 										variant="danger"
@@ -755,6 +770,15 @@ export default function AppView() {
 								</span>
 							),
 						},
+						...(isOwner ? [{
+							value: 'domains',
+							label: (
+								<span className="inline-flex items-center gap-1.5 font-medium text-kumo-brand">
+									<Globe className="size-3.5" />
+									Custom Domains
+								</span>
+							),
+						}] : []),
 					]}
 				/>
 
