@@ -84,7 +84,7 @@ export function AppActionsDropdown({
             onClick={(e) => {
               e.stopPropagation();
               e.preventDefault();
-              navigate(`/app/${appId}?domains=1`);
+              navigate(`/app/${appId}?tab=domains`);
             }}
           >
             Settings & Domains

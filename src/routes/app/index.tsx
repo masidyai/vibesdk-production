@@ -3,6 +3,7 @@ import { MonacoEditor } from '@/components/monaco-editor/lazy-monaco-editor';
 import { AppLoadingSkeleton } from '@/components/shared/AppLoadingSkeleton';
 import { FloatingBackgroundIcons } from '@/components/shared/FloatingBackgroundIcons';
 import { GitCloneModal } from '@/components/shared/GitCloneModal';
+import { CustomDomainPanel } from '@/components/custom-domain-panel';
 import { CustomDomainModal } from '@/components/custom-domain-modal';
 import {
 	useApp,
@@ -99,7 +100,12 @@ export default function AppView() {
 	const { copy: copyPrompt } = useCopyToClipboard({
 		successMessage: 'Prompt copied to clipboard',
 	});
-	const [activeTab, setActiveTab] = useState('preview');
+	const [activeTab, setActiveTab] = useState(() => {
+		const tab = searchParams.get('tab');
+		if (tab) return tab;
+		if (searchParams.get('domains') === '1') return 'domains';
+		return 'preview';
+	});
 	const [deploymentProgress, setDeploymentProgress] = useState<string>('');
 	const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 	const [deleteError, setDeleteError] = useState<string>();
@@ -1005,6 +1011,14 @@ export default function AppView() {
 								</p>
 							</div>
 						)}
+					</div>
+				)}
+
+				{activeTab === 'domains' && (
+					<div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-8 flex justify-center bg-kumo-base">
+						<div className="w-full max-w-2xl py-4">
+							<CustomDomainPanel appId={app.id} />
+						</div>
 					</div>
 				)}
 
