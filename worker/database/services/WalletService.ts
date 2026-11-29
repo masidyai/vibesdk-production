@@ -7,10 +7,7 @@ import {
 } from '../../services/billing/ai-pricing';
 import { RateLimitType } from '../../services/rate-limit/config';
 import { RateLimitExceededError } from 'shared/types/errors';
-import {
-	STARTER_WELCOME_CREDIT_CENTS,
-	WALLET_TOP_UP_AMOUNTS_CENTS,
-} from 'shared/constants/billing';
+import { WALLET_TOP_UP_AMOUNTS_CENTS } from 'shared/constants/billing';
 
 const MICRO_USD_PER_CENT = 10_000;
 
@@ -128,38 +125,6 @@ export class WalletService {
 				})),
 			} : {}),
 		};
-	}
-
-	async grantStarterCredit(
-		userId: string,
-		email: string,
-		ipAddress?: string | null,
-	): Promise<boolean> {
-		const normalizedEmail = email.trim().toLowerCase();
-		if (!normalizedEmail) return false;
-
-		if (ipAddress && ipAddress !== 'unknown') {
-			const recentSignups = await this.env.DB.prepare(`
-				SELECT COUNT(*) AS cnt
-				FROM auth_attempts
-				WHERE attempt_type IN ('register', 'oauth_google', 'oauth_github', 'oauth_cloudflare')
-					AND success = 1
-					AND ip_address = ?
-					AND attempted_at >= datetime('now', '-1 day')
-			`).bind(ipAddress).first<{ cnt: number }>();
-
-			if ((recentSignups?.cnt ?? 0) > 2) {
-				return false;
-			}
-		}
-
-		return this.applyDelta({
-			userId,
-			amountMicroUsd: STARTER_WELCOME_CREDIT_CENTS * MICRO_USD_PER_CENT,
-			type: 'welcome_credit',
-			sourceKey: `welcome-credit:email:${normalizedEmail}`,
-			aiCostMicroUsd: 0,
-		});
 	}
 
 	async creditTopUp(userId: string, amountCents: number, checkoutSessionId: string): Promise<boolean> {

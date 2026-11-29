@@ -10,21 +10,20 @@ import { generateSecureToken } from '../../utils/cryptoUtils';
 import { ResendService } from '../../services/email/ResendService';
 import { SessionService } from './SessionService';
 import { ApiKeyService } from './ApiKeyService';
-import { WalletService } from './WalletService';
 import { PasswordService } from '../../utils/passwordService';
 import { GoogleOAuthProvider } from '../../services/oauth/google';
 import { GitHubOAuthProvider } from '../../services/oauth/github';
 import { CloudflareConnectOAuthProvider } from '../../services/oauth/cloudflare-connect';
 import { BaseOAuthProvider } from '../../services/oauth/base';
 import { readOAuthNonceCookie } from '../../utils/oauthCookie';
-import { 
-    SecurityError, 
-    SecurityErrorType 
+import {
+    SecurityError,
+    SecurityErrorType
 } from 'shared/types/errors';
 import { AuthResult, AuthUserSession, OAuthUserInfo } from '../../types/auth-types';
 import { generateId } from '../../utils/idGenerator';
 import {
-    AuthUser, 
+    AuthUser,
     OAuthProvider
 } from '../../types/auth-types';
 import { mapUserResponse, validateRedirectUrl, enforceAllowedEmail } from '../../utils/authUtils';
@@ -76,7 +75,7 @@ export class AuthService extends BaseService {
     private readonly sessionService: SessionService;
     private readonly apiKeyService: ApiKeyService;
     private readonly passwordService: PasswordService;
-    
+
     constructor(
         env: Env,
     ) {
@@ -85,7 +84,7 @@ export class AuthService extends BaseService {
         this.apiKeyService = new ApiKeyService(env);
         this.passwordService = new PasswordService();
     }
-    
+
     /**
      * Register a new user
      */
@@ -103,7 +102,7 @@ export class AuthService extends BaseService {
                     400
                 );
             }
-            
+
             // Validate password using centralized utility
             const passwordValidation = validatePassword(data.password, undefined, {
                 email: data.email,
@@ -116,14 +115,14 @@ export class AuthService extends BaseService {
                     400
                 );
             }
-            
+
             // Check if user already exists
             const existingUser = await this.database
                 .select()
                 .from(schema.users)
                 .where(eq(schema.users.email, data.email.toLowerCase()))
                 .get();
-            
+
             if (existingUser) {
                 // OAuth-only account: guide the user to their provider instead of
                 // implying they can create a password-based account for this email.
@@ -141,14 +140,14 @@ export class AuthService extends BaseService {
                     400
                 );
             }
-            
+
             // Hash password
             const passwordHash = await this.passwordService.hash(data.password);
-            
+
             // Create user
             const userId = generateId();
             const now = new Date();
-            
+
             // Store user as verified immediately (no OTP verification required)
             await this.database.insert(schema.users).values({
                 id: userId,
@@ -161,14 +160,14 @@ export class AuthService extends BaseService {
                 createdAt: now,
                 updatedAt: now
             });
-            
+
             // Get the created user
             const newUser = await this.database
                 .select()
                 .from(schema.users)
                 .where(eq(schema.users.id, userId))
                 .get();
-            
+
             if (!newUser) {
                 throw new SecurityError(
                     SecurityErrorType.INVALID_INPUT,
@@ -176,14 +175,11 @@ export class AuthService extends BaseService {
                     500
                 );
             }
-            
+
             // Log successful registration
             await this.logAuthAttempt(data.email, 'register', true, request);
-            await new WalletService(this.env)
-                .grantStarterCredit(userId, data.email, request.headers.get('cf-connecting-ip'))
-                .catch(() => false);
             logger.info('User registered and logged in directly', { userId, email: data.email });
-            
+
             // Create session and tokens immediately (log user in after registration)
             const { accessToken, session } = await this.sessionService.createSession(
                 userId,
@@ -194,7 +190,7 @@ export class AuthService extends BaseService {
             if (ResendService.isConfigured(this.env)) {
                 new ResendService(this.env).sendWelcome(data.email, newUser.displayName || data.email.split('@')[0]).catch(() => null);
             }
-            
+
             return {
                 user: mapUserResponse(newUser),
                 sessionId: session.sessionId,
@@ -203,11 +199,11 @@ export class AuthService extends BaseService {
             };
         } catch (error) {
             await this.logAuthAttempt(data.email, 'register', false, request);
-            
+
             if (error instanceof SecurityError) {
                 throw error;
             }
-            
+
             logger.error('Registration error', error);
             throw new SecurityError(
                 SecurityErrorType.INVALID_INPUT,
@@ -216,7 +212,7 @@ export class AuthService extends BaseService {
             );
         }
     }
-    
+
     /**
      * Login with email and password
      */
@@ -236,7 +232,7 @@ export class AuthService extends BaseService {
                     )
                 )
                 .get();
-            
+
             if (!user) {
                 await this.logAuthAttempt(credentials.email, 'login', false, request);
                 throw new SecurityError(
@@ -257,13 +253,13 @@ export class AuthService extends BaseService {
                     409
                 );
             }
-            
+
             // Verify password
             const passwordValid = await this.passwordService.verify(
                 credentials.password,
                 user.passwordHash
             );
-            
+
             if (!passwordValid) {
                 await this.logAuthAttempt(credentials.email, 'login', false, request);
                 throw new SecurityError(
@@ -272,18 +268,18 @@ export class AuthService extends BaseService {
                     401
                 );
             }
-            
+
             // Create session
             const { accessToken, session } = await this.sessionService.createSession(
                 user.id,
                 request
             );
-            
+
             // Log successful attempt
             await this.logAuthAttempt(credentials.email, 'login', true, request);
-            
+
             logger.info('User logged in', { userId: user.id, email: user.email });
-            
+
             return {
                 user: mapUserResponse(user),
                 accessToken,
@@ -294,7 +290,7 @@ export class AuthService extends BaseService {
             if (error instanceof SecurityError) {
                 throw error;
             }
-            
+
             logger.error('Login error', error);
             throw new SecurityError(
                 SecurityErrorType.UNAUTHORIZED,
@@ -303,7 +299,7 @@ export class AuthService extends BaseService {
             );
         }
     }
-    
+
     /**
      * Logout
      */
@@ -323,7 +319,7 @@ export class AuthService extends BaseService {
 
     async getOauthProvider(provider: OAuthProvider, request: Request): Promise<BaseOAuthProvider> {
         const url = new URL(request.url).origin;
-        
+
         switch (provider) {
             case 'google':
                 return GoogleOAuthProvider.create(this.env, url);
@@ -339,7 +335,7 @@ export class AuthService extends BaseService {
                 );
         }
     }
-    
+
     /**
      * Get OAuth authorization URL
      */
@@ -357,19 +353,19 @@ export class AuthService extends BaseService {
                 400
             );
         }
-        
+
         // Clean up expired OAuth states first
         await this.cleanupExpiredOAuthStates();
-        
+
         // Validate and sanitize intended redirect URL
         let validatedRedirectUrl: string | null = null;
         if (intendedRedirectUrl) {
             validatedRedirectUrl = validateRedirectUrl(intendedRedirectUrl, request);
         }
-        
+
         // Generate state for CSRF protection
         const state = generateSecureToken();
-        
+
         // Generate PKCE code verifier
         const codeVerifier = BaseOAuthProvider.generateCodeVerifier();
 
@@ -378,7 +374,7 @@ export class AuthService extends BaseService {
         // callback rejects any request whose cookie nonce does not match. This is
         // the core defense against login CSRF / session fixation.
         const nonce = generateSecureToken();
-        
+
         // Store OAuth state with intended redirect URL
         await this.database.insert(schema.oauthStates).values({
             id: generateId(),
@@ -393,15 +389,15 @@ export class AuthService extends BaseService {
             userId: linkUserId ?? null,
             nonce
         });
-        
+
         // Get authorization URL
         const authUrl = await oauthProvider.getAuthorizationUrl(state, codeVerifier);
-        
+
         logger.info('OAuth authorization initiated', { provider });
-        
+
         return { authUrl, nonce };
     }
-    
+
     /**
      * Clean up expired OAuth states
      */
@@ -416,13 +412,13 @@ export class AuthService extends BaseService {
                         eq(schema.oauthStates.isUsed, true)
                     )
                 );
-            
+
             logger.debug('Cleaned up expired OAuth states');
         } catch (error) {
             logger.error('Error cleaning up OAuth states', error);
         }
     }
-    
+
     /**
      * Validate an OAuth state row (existence, expiry, browser nonce) and mark it as
      * used. Shared by the login callback and the account-link callback.
@@ -519,7 +515,7 @@ export class AuthService extends BaseService {
                     400
                 );
             }
-            
+
             // Validate the state (existence, expiry, browser nonce) and mark it used.
             const oauthState = await this.validateAndConsumeOAuthState(provider, state, request);
 
@@ -532,13 +528,13 @@ export class AuthService extends BaseService {
                     400
                 );
             }
-            
+
             // Exchange code for tokens
             const tokens = await oauthProvider.exchangeCodeForTokens(
                 code,
                 oauthState.codeVerifier || undefined
             );
-            
+
             // Get user info
             const oauthUserInfo = await oauthProvider.getUserInfo(tokens.accessToken);
 
@@ -547,19 +543,19 @@ export class AuthService extends BaseService {
             enforceAllowedEmail(this.env, oauthUserInfo.email, 'oauth');
 
             // Find or create user
-            const user = await this.findOrCreateOAuthUser(provider, oauthUserInfo, request);
-            
+            const user = await this.findOrCreateOAuthUser(provider, oauthUserInfo);
+
             // Create session
             const { accessToken: sessionAccessToken, session } = await this.sessionService.createSession(
                 user.id,
                 request
             );
-            
+
             // Log auth attempt
             await this.logAuthAttempt(user.email, `oauth_${provider}`, true, request);
-            
+
             logger.info('OAuth login successful', { userId: user.id, provider });
-            
+
             return {
                 user: mapUserResponse(user),
                 accessToken: sessionAccessToken,
@@ -572,11 +568,11 @@ export class AuthService extends BaseService {
             };
         } catch (error) {
             await this.logAuthAttempt('', `oauth_${provider}`, false, request);
-            
+
             if (error instanceof SecurityError) {
                 throw error;
             }
-            
+
             logger.error('OAuth callback error', error);
             throw new SecurityError(
                 SecurityErrorType.UNAUTHORIZED,
@@ -585,7 +581,7 @@ export class AuthService extends BaseService {
             );
         }
     }
-    
+
     /**
      * Resolve the user for an OAuth login.
      *
@@ -598,8 +594,7 @@ export class AuthService extends BaseService {
      */
     private async findOrCreateOAuthUser(
         provider: OAuthProvider,
-        oauthUserInfo: OAuthUserInfo,
-        request?: Request
+        oauthUserInfo: OAuthUserInfo
     ): Promise<schema.User> {
         // Fail closed unless the provider asserts the email is verified.
         if (oauthUserInfo.emailVerified !== true) {
@@ -679,7 +674,7 @@ export class AuthService extends BaseService {
         }
 
         // 3. Brand-new identity: create the user and its first identity row.
-        return this.createOAuthUser(provider, oauthUserInfo, request);
+        return this.createOAuthUser(provider, oauthUserInfo);
     }
 
     /**
@@ -688,8 +683,7 @@ export class AuthService extends BaseService {
      */
     private async createOAuthUser(
         provider: OAuthProvider,
-        oauthUserInfo: OAuthUserInfo,
-        request?: Request
+        oauthUserInfo: OAuthUserInfo
     ): Promise<schema.User> {
         const userId = generateId();
         const now = new Date();
@@ -717,10 +711,6 @@ export class AuthService extends BaseService {
             createdAt: now,
             updatedAt: now
         });
-
-        await new WalletService(this.env)
-            .grantStarterCredit(userId, email, request?.headers.get('cf-connecting-ip'))
-            .catch(() => false);
 
         const user = await this.database
             .select()
@@ -899,7 +889,7 @@ export class AuthService extends BaseService {
 
         logger.info('OAuth identity unlinked', { userId, provider });
     }
-    
+
     /**
      * Log authentication attempt
      */
@@ -911,7 +901,7 @@ export class AuthService extends BaseService {
     ): Promise<void> {
         try {
             const requestMetadata = extractRequestMetadata(request);
-            
+
             await this.database.insert(schema.authAttempts).values({
                 identifier: identifier.toLowerCase(),
                 attemptType: attemptType as 'login' | 'register' | 'oauth_google' | 'oauth_github' | 'oauth_cloudflare' | 'refresh' | 'reset_password',
@@ -922,7 +912,7 @@ export class AuthService extends BaseService {
             logger.error('Failed to log auth attempt', error);
         }
     }
-    
+
     /**
      * Get user for authentication (for middleware)
      */
@@ -965,12 +955,12 @@ export class AuthService extends BaseService {
                     });
                     throw error;
                 });
-            
+
             if (!user) {
                 logger.debug('User not found or not eligible for auth', { userId });
                 return null;
             }
-            
+
             return mapUserResponse(user);
         } catch (error: unknown) {
             logger.error('Error getting user for auth', {
@@ -996,7 +986,7 @@ export class AuthService extends BaseService {
         }
         return true;
     }
-    
+
     /**
      * Validate token and return user (for middleware).
      *
@@ -1009,11 +999,11 @@ export class AuthService extends BaseService {
         try {
             const jwtUtils = JWTUtils.getInstance(env);
             const payload = await jwtUtils.verifyToken(token);
-            
+
             if (!payload || payload.type !== 'access') {
                 return null;
             }
-            
+
             // Check if token is expired
             if (payload.exp * 1000 < Date.now()) {
                 logger.debug('Token expired', { exp: payload.exp });
@@ -1041,13 +1031,13 @@ export class AuthService extends BaseService {
                     return null;
                 }
             }
-            
+
             // Get user (also enforces account status)
             const user = await this.getUserForAuth(payload.sub);
             if (!user) {
                 return null;
             }
-            
+
             return {
                 user,
                 sessionId: payload.sessionId,
@@ -1057,7 +1047,7 @@ export class AuthService extends BaseService {
             return null;
         }
     }
-    
+
     /**
      * Request a password reset — generates a token and sends the reset email.
      * Always returns success to prevent user enumeration.
