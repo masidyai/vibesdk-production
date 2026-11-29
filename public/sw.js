@@ -1,4 +1,4 @@
-const CACHE_NAME = 'masidy-pwa-v1';
+const CACHE_NAME = 'masidy-pwa-v2';
 const PRECACHE_URLS = [
 	'/site.webmanifest',
 	'/icon-192.png',
